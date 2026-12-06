@@ -48,6 +48,18 @@ probe\  펜 입력 · 포토샵 작업 내역 진단 도구
 
 새 릴리스가 나오면 앱이 먼저 묻습니다. **업데이트**는 받은 파일을 SHA-256으로 확인한 뒤 바꾸고 다시 시작하며, 새 버전이 20초 안에 정상으로 뜨지 않으면 이전 버전으로 되돌립니다. **나중에**는 하루 뒤, **이 버전 건너뛰기**는 다음 버전까지 묻지 않습니다. 확인은 시작 30초 뒤와 그 뒤 6시간마다 합니다.
 
+## 아이폰에서 보기 (Vercel)
+
+```
+PC(Share.cs) ──PUT gzip──▶ minimini-view.vercel.app/api/data ──▶ 비공개 Vercel Blob v1/<k>.json.gz
+아이폰(app.html, ?k=) ◀──GET gzip── /api/data?k=   (화면이 DecompressionStream으로 풀어 PC와 같은 코드로 계산)
+```
+
+- 쓰기 열쇠는 PC의 settings.json(`ShareKey`)에만 있습니다. 읽기 열쇠 `k`는 sha256(쓰기 열쇠) 앞 20바이트의 base32(`web/api/_key.js`, `Share.ReadKey`)이고, 저장 이름이기도 해서 다른 열쇠로는 남의 사본을 덮지 못합니다.
+- PC는 기록이 바뀌었을 때 10분에 한 번까지만 올립니다(무료 요금제의 쓰기 횟수를 아끼려고). 끄면 DELETE로 지우고 열쇠도 버립니다.
+- 서버 주소는 `Share.DefaultServer`이고, settings.json의 `ShareServer`로 바꿀 수 있습니다.
+- Vercel 프로젝트 `minimini-view`(루트 = `web`, 함수와 Blob 모두 서울 `icn1`)입니다. 배포는 `cd web` 후 `vercel deploy --prod`입니다.
+
 ## 릴리스
 
 1. `pc\src\Program.cs`의 `AssemblyFileVersion`과 `AssemblyInformationalVersion`을 함께 올립니다.

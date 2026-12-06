@@ -349,6 +349,14 @@ namespace MiniMini
             Icons.WriteIco(ico);
             var bytes = File.ReadAllBytes(ico);
             Check("ico: 크기 " + Icons.IcoSizes.Length + "개, 첫 그림은 PNG", bytes[2] == 1 && bytes[4] == Icons.IcoSizes.Length && bytes[6 + 16 * Icons.IcoSizes.Length] == 0x89);
+
+            // 아이폰에서 보기: 읽기 열쇠는 서버(web/api/_key.js) · 파이썬 base32와 같은 값
+            Check("읽기 열쇠: 서버와 같은 계산", Share.ReadKey("minimini-test-key-0123456789abcdefghijklmn") == "hnkrmdbgv2vnzjoy4734w75mb5zn7cfs" && Share.ReadKey("Zk3_-xY") == "qs4yvfnmepndbzssvzijczda2mq5uqmg");
+            string k1 = Share.NewKey(), k2 = Share.NewKey();
+            Check("쓰기 열쇠: 43글자, 매번 다름, 링크엔 읽기 열쇠만", k1.Length == 43 && k1 != k2 && !Share.Link("https://x", k1).Contains(k1) && Share.Link("https://x", k1) == "https://x/?k=" + Share.ReadKey(k1));
+            var gz = Share.Gzip(new ArraySegment<byte>(Encoding.ASCII.GetBytes("{\"v\":1,")), new ArraySegment<byte>(Encoding.ASCII.GetBytes("\"beats\":[]}")));
+            using (var g = new System.IO.Compression.GZipStream(new MemoryStream(gz), System.IO.Compression.CompressionMode.Decompress))
+            using (var sr = new StreamReader(g)) Check("묶음: 조각을 이어 gzip", gz[0] == 0x1f && gz[1] == 0x8b && sr.ReadToEnd() == "{\"v\":1,\"beats\":[]}");
         }
     }
 }

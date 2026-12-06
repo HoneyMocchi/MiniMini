@@ -102,7 +102,7 @@ namespace MiniMini
             long sec = Clock.NowUnix;
             if (sec == lastSecond) return;
             lastSecond = sec;
-            if (!opt.Demo && !updating) Measure(sec);
+            if (!opt.Demo && !updating) { Measure(sec); MaybeShare(); }
             if (!startedUp && (DateTime.UtcNow - started).TotalSeconds >= 2) { startedUp = true; OnStartedUp(); }
             if (opt.ExitAfter > 0 && (DateTime.UtcNow - started).TotalSeconds >= opt.ExitAfter && !updating) { ExitApp(); return; }
             if (opt.TestUpdateZip == null && Clock.NowUnix >= nextCheckUnix) { nextCheckUnix = Clock.NowUnix + CheckEverySec; CheckUpdate(false); }
@@ -281,6 +281,9 @@ namespace MiniMini
                     Autostart.Enabled = req != null && req.ContainsKey("on") && true.Equals(req["on"]);
                     return ApiReply.Ok("{\"on\":" + (Autostart.Enabled ? "true" : "false") + "}");
                 case "POST update": return ApiReply.Ok(UpdateJson());
+                case "POST share":
+                    if (opt.Demo) return ApiReply.Fail(409, "demo");
+                    return ApiReply.Ok(SetShare(req != null && req.ContainsKey("on") && true.Equals(req["on"])));
                 case "POST history":
                     {
                         if (opt.Demo) return ApiReply.Fail(409, "demo");
@@ -353,6 +356,23 @@ namespace MiniMini
         System.IO.MemoryStream beatsBytes = new System.IO.MemoryStream();
         int beatsCount, beatsGen = -1;
 
+        // ledgerGate 안에서 부릅니다. 새로 붙은 분만 바이트로 이어 붙입니다.
+        void UpdateBeatsBytes()
+        {
+            var beats = ledger.Beats;
+            if (beatsGen != ledger.Generation || beatsCount > beats.Count) { beatsBytes = new System.IO.MemoryStream(); beatsCount = 0; beatsGen = ledger.Generation; }
+            if (beatsCount >= beats.Count) return;
+            var sb = new StringBuilder((beats.Count - beatsCount) * 22);
+            for (int i = beatsCount; i < beats.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append('[').Append(beats[i].Minute).Append(',').Append(beats[i].Seconds).Append(',').Append(beats[i].Strokes).Append(']');
+            }
+            var add = Encoding.ASCII.GetBytes(sb.ToString());
+            beatsBytes.Write(add, 0, add.Length);
+            beatsCount = beats.Count;
+        }
+
         ApiReply State(string haveRev)
         {
             var goals = new List<Goal>();
@@ -369,21 +389,8 @@ namespace MiniMini
                     ledger.Refresh();
                     goals.AddRange(ledger.Goals);
                     broken = ledger.BrokenAt;
-                    var beats = ledger.Beats;
-                    if (beatsGen != ledger.Generation || beatsCount > beats.Count) { beatsBytes = new System.IO.MemoryStream(); beatsCount = 0; beatsGen = ledger.Generation; }
-                    if (beatsCount < beats.Count)
-                    {
-                        var sb = new StringBuilder((beats.Count - beatsCount) * 22);
-                        for (int i = beatsCount; i < beats.Count; i++)
-                        {
-                            if (i > 0) sb.Append(',');
-                            sb.Append('[').Append(beats[i].Minute).Append(',').Append(beats[i].Seconds).Append(',').Append(beats[i].Strokes).Append(']');
-                        }
-                        var add = Encoding.ASCII.GetBytes(sb.ToString());
-                        beatsBytes.Write(add, 0, add.Length);
-                        beatsCount = beats.Count;
-                    }
-                    if (beats.Count > 0) lastSaved = beats[beats.Count - 1].Minute;
+                    UpdateBeatsBytes();
+                    if (ledger.Beats.Count > 0) lastSaved = ledger.Beats[ledger.Beats.Count - 1].Minute;
                 }
                 rev = (opt.Demo ? demoGoals.Count : ledger.Generation) + "." + (opt.Demo ? 0 : ledger.Length) + "." + meter.LiveMinute + "." + meter.LiveSeconds + "." + (meter.Counting ? 1 : 0);
                 if (haveRev == rev) return ApiReply.Ok("{\"same\":true}");
@@ -402,6 +409,7 @@ namespace MiniMini
                 .Append(",\"ledger\":{\"ok\":").Append(broken < 0 ? "true" : "false").Append(",\"brokenAt\":").Append(broken).Append('}')
                 .Append(",\"goals\":").Append(GoalsJson(goals))
                 .Append(",\"sense\":").Append(SenseJson())
+                .Append(",\"share\":").Append(ShareJson())
                 .Append(",\"beats\":[");
             var tail = new StringBuilder("]");
             // 아직 원장에 남지 않은 이번 분(화면의 오늘 링이 바로 따라오게)
@@ -413,6 +421,112 @@ namespace MiniMini
                 new ArraySegment<byte>(Encoding.UTF8.GetBytes(head.ToString())),
                 new ArraySegment<byte>(beatsBuf, 0, beatsLen),
                 new ArraySegment<byte>(Encoding.UTF8.GetBytes(tail.ToString())) } };
+        }
+
+        // ── 아이폰에서 보기 ──
+        // 기록이 바뀌었으면 10분에 한 번까지 사본을 올립니다. 켜는 순간에는 바로 올려서 결과를 화면에 돌려줍니다.
+        readonly object shareGate = new object();
+        long shareSentLen = -1, shareTry, shareAt;
+        int shareSentGen = -1;
+        string shareError;
+        bool shareBusy;
+
+        string ShareJson()
+        {
+            if (opt.Demo) return "{\"on\":false}";
+            lock (shareGate)
+            {
+                if (!cfg.ShareOn || cfg.ShareKey == null) return "{\"on\":false}";
+                return "{\"on\":true,\"link\":" + Json.Write(Share.Link(Share.Server(cfg), cfg.ShareKey)) + ",\"at\":" + shareAt + ",\"error\":" + (shareError != null ? "true" : "false") + "}";
+            }
+        }
+
+        // 1초마다 UI 스레드에서 봅니다. 올리는 일은 스레드 풀에서 합니다.
+        void MaybeShare()
+        {
+            if (opt.Demo || !cfg.ShareOn || cfg.ShareKey == null || updating) return;
+            long len; int gen;
+            lock (ledgerGate) { len = ledger.Length; gen = ledger.Generation; }
+            lock (shareGate)
+            {
+                if (shareBusy || (len == shareSentLen && gen == shareSentGen) || Clock.NowUnix - shareTry < Share.EverySec) return;
+                shareBusy = true;
+                shareTry = Clock.NowUnix;
+            }
+            ThreadPool.QueueUserWorkItem(_ => ShareNow());
+        }
+
+        // shareBusy를 잡은 쪽에서 부릅니다.
+        void ShareNow()
+        {
+            string key = cfg.ShareKey, server = Share.Server(cfg), error = null;
+            long len = -1; int gen = -1;
+            try
+            {
+                byte[] buf; int blen;
+                var goals = new List<Goal>();
+                lock (ledgerGate)
+                {
+                    ledger.Refresh();
+                    goals.AddRange(ledger.Goals);
+                    UpdateBeatsBytes();
+                    buf = beatsBytes.GetBuffer();
+                    blen = (int)beatsBytes.Length;
+                    len = ledger.Length;
+                    gen = ledger.Generation;
+                }
+                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion)
+                    + ",\"tzMin\":" + (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes + ",\"goals\":" + GoalsJson(goals) + ",\"beats\":[";
+                var gz = Share.Gzip(new ArraySegment<byte>(Encoding.UTF8.GetBytes(head)), new ArraySegment<byte>(buf, 0, blen), new ArraySegment<byte>(Encoding.ASCII.GetBytes("]}")));
+                Share.Upload(server, key, gz);
+            }
+            catch (Exception ex) { error = ex.Message; }
+            lock (shareGate)
+            {
+                shareBusy = false;
+                if (key != cfg.ShareKey) return;   // 올리는 사이에 꺼졌으면 결과를 버립니다
+                shareError = error;
+                if (error == null) { shareSentLen = len; shareSentGen = gen; shareAt = Clock.NowUnix; }
+            }
+            if (error != null) Log.Write("아이폰용 기록을 올리지 못했습니다: " + error);
+        }
+
+        // 설정 화면의 "아이폰에서 보기" 스위치입니다(웹 서버 스레드).
+        string SetShare(bool on)
+        {
+            string oldKey = null;
+            lock (shareGate)
+            {
+                if (on && !cfg.ShareOn)
+                {
+                    if (cfg.ShareKey == null) cfg.ShareKey = Share.NewKey();
+                    cfg.ShareOn = true;
+                    shareSentLen = -1; shareAt = 0; shareError = null;
+                }
+                else if (!on && cfg.ShareOn)
+                {
+                    oldKey = cfg.ShareKey;
+                    cfg.ShareOn = false;
+                    cfg.ShareKey = null;   // 다시 켜면 새 링크가 됩니다
+                }
+                else return ShareJson();
+            }
+            host.Invoke((Action)(() => cfg.Save()));
+            if (on)
+            {
+                // 켜자마자 한 번 올려서, 화면이 링크와 함께 성공 여부를 바로 보여 주게 합니다.
+                bool mine;
+                lock (shareGate) { mine = !shareBusy; if (mine) { shareBusy = true; shareTry = Clock.NowUnix; } }
+                if (mine) ShareNow();
+                Log.Write("아이폰에서 보기를 켰습니다");
+            }
+            else
+            {
+                string server = Share.Server(cfg);
+                ThreadPool.QueueUserWorkItem(_ => { try { Share.Delete(server, oldKey); } catch (Exception ex) { Log.Write("아이폰용 사본을 지우지 못했습니다: " + ex.Message); } });
+                Log.Write("아이폰에서 보기를 껐습니다");
+            }
+            return ShareJson();
         }
 
         string SenseJson()

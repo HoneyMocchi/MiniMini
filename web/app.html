@@ -6,6 +6,13 @@
 <meta name="color-scheme" content="dark">
 <title>MiniMini</title>
 <link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MiniMini">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#16171b">
 <style>
   :root {
     --bg: #16171b; --surface: #1e1f24; --raise: #26272d; --line: #2c2d33; --grid: #303137; --axis: #46474e;
@@ -171,6 +178,9 @@
   .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .line .grow { flex: 1; }
   .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .share { display: flex; align-items: center; gap: 18px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .share .qr { flex: none; line-height: 0; border-radius: 10px; overflow: hidden; }
+  .share-txt { display: flex; flex-direction: column; gap: 10px; }
   .live { width: 9px; height: 9px; border-radius: 50%; background: var(--r3); box-shadow: 0 0 0 0 rgba(110, 231, 183, .6); animation: live 1.8s ease-out infinite; }
   @keyframes live { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, .55); } 100% { box-shadow: 0 0 0 9px rgba(110, 231, 183, 0); } }
   .off-msg { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--mute); }
@@ -190,10 +200,17 @@
 <script src="lib/stats.js"></script>
 <script src="lib/badge.js"></script>
 <script src="lib/mock.js"></script>
+<script src="lib/qr.js"></script>
 <script>
   const A = MiniMiniAchievements, B = MiniMiniBadge, S = MiniMiniStats;
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const live = location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('demo');
+  // 세 가지로 돕니다: PC(127.0.0.1, MiniMini가 내줌) · 아이폰(Vercel, PC가 올린 사본을 보기만) · 예시(파일로 열거나 ?demo)
+  const params = new URLSearchParams(location.search), web = location.protocol.startsWith('http') && !params.has('demo');
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const live = web && local, phone = web && !local;
+  // 아이폰 링크의 k(읽기 열쇠). 홈 화면 앱은 처음 연 주소를 그대로 쓰지만, 혹시 빠져도 기억해 둔 것을 씁니다.
+  const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
+  if (phone && /^[a-z2-7]{32}$/.test(phoneKey)) localStorage.setItem('minimini.k', phoneKey);
   const RING = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
   const HEAT = ['#7d4532', '#a85638', '#d06a44', '#ef8d61', '#ffb894'];   // 한 색상 5단계(어두운 바탕 검사 통과)
   const VIEWS = [
@@ -202,7 +219,7 @@
     ['stats', '통계', '<path d="M5 20V11M12 20V5M19 20v-7"/>'],
     ['badges', '업적', '<circle cx="12" cy="10" r="6"/><path d="M8.5 15l-1.5 6 5-2.5 5 2.5-1.5-6"/>'],
     ['settings', '설정', '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'],
-  ];
+  ].filter(v => !(phone && v[0] === 'settings'));   // 아이폰은 보기만 하므로 설정이 없습니다
   const svgIcon = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
   let state = null, res = null, st = null, badgeYear = null, recYear = null, recLimit = 40, showAll = false;
@@ -256,6 +273,21 @@
         lastHour = hour;
       }
       catch (e) { document.getElementById('main').innerHTML = '<div class="off-msg">MiniMini가 꺼져 있습니다</div>'; state = null; return; }
+    } else if (phone) {
+      const msg = t => { document.getElementById('main').innerHTML = `<div class="off-msg">${t}</div>`; };
+      if (!/^[a-z2-7]{32}$/.test(phoneKey)) { msg('PC의 MiniMini 설정에서 아이폰 링크를 열어 주십시오'); return; }
+      try {
+        // 같은 사본이면 서버가 304를 주고 브라우저가 가진 것을 돌려줍니다. 받은 시각(at)이 같으면 다시 계산하지 않습니다.
+        const r = await fetch('api/data?k=' + phoneKey, { cache: 'no-cache' });
+        if (r.status === 404) { msg('아직 PC에서 보낸 기록이 없습니다'); return; }
+        if (!r.ok) throw new Error(r.status);
+        const d = await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+        const hour = Math.floor(Date.now() / 3600000);
+        if (state && state.at === d.at && hour === lastHour) { render(); return; }   // 몇 분 전인지만 새로
+        lastHour = hour;
+        state = { phone: true, demo: false, at: d.at, version: d.version, tzMin: d.tzMin, goals: d.goals, beats: d.beats, repo: 'HoneyMocchi/MiniMini', ledger: { ok: true } };
+      }
+      catch (e) { if (!state) msg('기록을 불러오지 못했습니다'); return; }
     } else if (!state) {
       state = { demo: true, version: '', repo: 'HoneyMocchi/MiniMini', tzMin: -new Date().getTimezoneOffset(), autostart: false, ledger: { ok: true }, goals: [] };
     }
@@ -309,7 +341,7 @@
     const todayPts = res.points.byDay.get(st.today) || 0, L = res.level;
     const seen = new Set(), recent = [];
     for (let i = res.events.length - 1; i >= 0 && recent.length < 6; i--) { const e = res.events[i]; if (!seen.has(e.id)) { seen.add(e.id); recent.push(e); } }
-    return `<h1>${td.getUTCMonth() + 1}월 ${td.getUTCDate()}일 ${WD[td.getUTCDay()]}요일${state.sense && state.sense.counting ? '<i class="live" title="재는 중"></i>' : ''}</h1>
+    return `<h1>${td.getUTCMonth() + 1}월 ${td.getUTCDate()}일 ${WD[td.getUTCDay()]}요일${state.sense && state.sense.counting ? '<i class="live" title="재는 중"></i>' : ''}${state.phone ? `<span class="sub">PC 기록 · ${ago(Math.max(0, Date.now() / 1000 - state.at))}</span>` : ''}</h1>
       <section class="hero">
         <div class="ring-wrap" style="position:relative">${ring(p)}<div class="ringtxt"><b>${hm(st.todaySec)}</b><span>/ ${hm(st.dailyGoal)}</span>${p >= 1 ? `<em>${p >= 2 ? Math.floor(p * 10) / 10 + '배' : '링 달성'}</em>` : ''}</div></div>
         <div class="cards">
@@ -514,6 +546,17 @@
       <div class="item"><span class="lbl">작업 내역 로그</span><span class="line"><span class="note${name && !se.historyOpen ? ' warn' : ''}" title="${se && se.history ? se.history.replace(/"/g, '&quot;') : ''}">${hist}</span>`
       + `<button class="btn" data-hist="pick" ${dis}>고르기</button>${name ? '<button class="btn" data-hist="clear">빼기</button>' : ''}</span></div>`;
   }
+  // 아이폰에서 보기: 켜면 PC가 기록 사본을 올리고, 카메라로 찍을 QR과 링크를 보여 줍니다. 끄면 올린 사본을 지웁니다.
+  function shareRows() {
+    const s = state.share || { on: false }, dis = state.demo ? 'disabled' : '';
+    let out = `<label class="switch"><span>아이폰에서 보기</span><input type="checkbox" id="share" ${s.on ? 'checked' : ''} ${dis}><i></i></label>`;
+    if (s.on && s.link) {
+      const sent = s.error ? '<span class="note warn">보내지 못했습니다</span>' : s.at > 0 ? `<span class="note">${ago(Math.max(0, Date.now() / 1000 - s.at))} 보냄</span>` : '<span class="note">보내는 중</span>';
+      out += `<div class="share"><div class="qr">${MiniMiniQR.svg(s.link, 148)}</div><div class="share-txt">`
+        + `<div class="line"><button class="btn" id="copylink">링크 복사</button>${sent}</div></div></div>`;
+    }
+    return out;
+  }
   const STEP ={ daily: [10, 720, 10], weekly: [1, 7, 1], monthly: [0, 300, 5], yearly: [0, 3000, 50] };
   let draft = null;
   function settings() {
@@ -529,6 +572,8 @@
         <div class="actions"><span class="note" id="goalnote">${up ? '내일부터 하루 ' + goalText('daily', up.daily) + ' · 주 ' + up.weekly + '일' : ''}</span><button class="btn primary" id="apply" disabled>내일부터 적용</button></div></div>
       <h2>측정</h2>
       <div class="card form">${senseRows()}</div>
+      <h2>아이폰</h2>
+      <div class="card">${shareRows()}</div>
       <h2>일반</h2>
       <div class="card"><label class="switch"><span>윈도우 시작 시 실행</span><input type="checkbox" id="auto" ${state.autostart ? 'checked' : ''} ${dis}><i></i></label></div>
       <h2>업데이트</h2>
@@ -564,6 +609,13 @@
       try { state.sense = await api('history', { action: b.dataset.hist }); } catch (e) { }
       render();
     });
+    document.getElementById('share').onchange = async ev => {
+      ev.target.disabled = true;
+      try { state.share = await api('share', { on: ev.target.checked }); } catch (e) { }
+      render();
+    };
+    const copy = document.getElementById('copylink');
+    if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText(state.share.link); copy.textContent = '복사했습니다'; } catch (e) { } };
     document.getElementById('auto').onchange =async ev => { try { state.autostart = (await api('autostart', { on: ev.target.checked })).on; } catch (e) { ev.target.checked = !ev.target.checked; } };
     document.getElementById('upd').onclick = async ev => {
       const note = document.getElementById('updnote');
@@ -612,7 +664,8 @@
   if (!document.querySelector('link[rel=icon]').href.startsWith('http')) document.querySelector('link[rel=icon]').href = 'data:image/svg+xml,' + encodeURIComponent(logo(64));
   load();
   // 열어 둔 동안 1분마다 새로 읽어서 오늘 링이 따라 차오릅니다.
-  if (live) setInterval(() => { if (!document.hidden && !big.classList.contains('on') && view() !== 'settings') load(); }, 60000);
+  if (live || phone) setInterval(() => { if (!document.hidden && !big.classList.contains('on') && view() !== 'settings') load(); }, 60000);
+  if (phone) document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });   // 홈 화면 앱을 다시 열 때
 </script>
 </body>
 </html>

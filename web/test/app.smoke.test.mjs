@@ -28,17 +28,20 @@ function fake() {
   });
 }
 
-function boot() {
+function boot(extra) {
   const html = read('app.html');
   const inline = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const ctx = vm.createContext({
+  const mem = new Map();
+  const ctx = vm.createContext(Object.assign({
     console, Date, Math, Map, Set, Array, Object, JSON, Number, String, URLSearchParams, Promise, setTimeout, clearTimeout,
-    location: { protocol: 'file:', search: '', hash: '' },
+    TextEncoder, Response, Blob, DecompressionStream,
+    location: { protocol: 'file:', hostname: '', search: '', hash: '' },
+    localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) },
     document: fake(), matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
     addEventListener: () => {}, setInterval: () => 0, innerWidth: 1200, performance: { now: () => 0 },
-  });
+  }, extra || {}));
   ctx.globalThis = ctx;
-  for (const lib of ['lib/achievements.js', 'lib/stats.js', 'lib/badge.js', 'lib/mock.js']) vm.runInContext(read(lib), ctx, { filename: lib });
+  for (const lib of ['lib/achievements.js', 'lib/stats.js', 'lib/badge.js', 'lib/mock.js', 'lib/qr.js']) vm.runInContext(read(lib), ctx, { filename: lib });
   vm.runInContext(inline, ctx, { filename: 'app.html' });
   return ctx;
 }
@@ -87,4 +90,46 @@ test('실제 기록: 이번 분(live)이 오늘에 더해지고, 측정 상태�
   assert.ok(out.settings.includes('와콤(Wintab) · 방금'));
   assert.ok(out.settings.includes('ps-history.txt · 2분 전'));
   assert.ok(out.settings.includes('data-hist="clear"'));
+});
+
+test('설정: 아이폰에서 보기를 켜면 QR과 링크 복사', async () => {
+  const ctx = boot();
+  await new Promise(r => setTimeout(r, 0));
+  const out = vm.runInContext(`state = Object.assign({}, state, { share: { on: true, link: 'https://minimini-view.vercel.app/?k=${'a'.repeat(32)}', at: Date.now() / 1000 - 130, error: false } });
+    location.hash = '#settings'; render(); document.getElementById('main').innerHTML`, ctx);
+  assert.ok(out.includes('아이폰에서 보기') && out.includes('id="share" checked'));
+  assert.ok(out.includes('aria-label="QR"') && out.includes('링크 복사') && out.includes('2분 전 보냄'));
+  const off = vm.runInContext(`state.share = { on: false }; render(); document.getElementById('main').innerHTML`, ctx);
+  assert.ok(off.includes('id="share" ') && !off.includes('aria-label="QR"'));
+});
+
+// 아이폰: PC가 올린 사본(gzip)을 받아 보기만 합니다
+const K = 'abcdefghijklmnopqrstuvwxyz234567';
+const phoneLoc = (search = '?k=' + K) => ({ location: { protocol: 'https:', hostname: 'minimini-view.vercel.app', search, hash: '' } });
+test('아이폰: 사본을 받아 오늘 · 업적을 그리고, 설정은 없음', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const now = Math.floor(Date.now() / 60000), at = Math.floor(Date.now() / 1000) - 300;
+  const beats = Array.from({ length: 40 }, (_, i) => [now - 60 + i, 60, 3]);
+  const body = gzipSync(JSON.stringify({ v: 1, at, version: '0.3.0', tzMin: 540, goals: [], beats }));
+  const asked = [];
+  const ctx = boot(Object.assign(phoneLoc(), { fetch: async url => { asked.push(url); return new Response(body, { status: 200 }); } }));
+  await new Promise(r => setTimeout(r, 50));
+  assert.deepEqual(asked, ['api/data?k=' + K]);
+  const out = vm.runInContext(`location.hash = '#today'; render(); ({ main: document.getElementById('main').innerHTML, sec: st.todaySec, views: VIEWS.map(v => v[0]).join(','), saved: localStorage.getItem('minimini.k') })`, ctx);
+  assert.equal(out.views, 'today,records,stats,badges');
+  assert.ok(out.main.includes('PC 기록 · 5분 전'), out.main.slice(0, 300));
+  assert.ok(out.sec >= 0);
+  assert.equal(out.saved, K, '링크의 k를 기억');
+  const badges = vm.runInContext(`location.hash = '#badges'; render(); document.getElementById('main').innerHTML`, ctx);
+  assert.ok(badges.includes('첫 획'));
+});
+
+test('아이폰: k가 없거나 사본이 없으면 안내', async () => {
+  const msg = async (loc, status) => {
+    const ctx = boot(Object.assign(loc, { fetch: async () => new Response('none', { status }) }));
+    await new Promise(r => setTimeout(r, 20));
+    return vm.runInContext(`document.getElementById('main').innerHTML`, ctx);
+  };
+  assert.ok((await msg(phoneLoc(''), 200)).includes('아이폰 링크를 열어'));
+  assert.ok((await msg(phoneLoc(), 404)).includes('아직 PC에서 보낸 기록이 없습니다'));
 });

@@ -33,7 +33,7 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object {
 
 # 화면(web\app.html과 공용 스크립트)을 exe 안에 넣습니다. 리소스 이름은 "web/<상대 경로>"이고 Server.cs의 Asset()이 읽습니다.
 $web = Join-Path (Split-Path $root) 'web'
-$resources = @('app.html', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js') | ForEach-Object {
+$resources = @('app.html', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js', 'lib\qr.js') | ForEach-Object {
     $f = Join-Path $web $_
     if (-not (Test-Path $f)) { throw "화면 파일이 없습니다: $f" }
     "/resource:$f,web/$($_ -replace '\\', '/')"

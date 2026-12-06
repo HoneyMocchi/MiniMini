@@ -52,6 +52,9 @@ namespace MiniMini
     {
         public string HistoryLog { get; set; }   // 포토샵 작업 내역 로그 파일(없으면 펜 획을 캔버스 증거로)
         public string SkipVersion { get; set; }
+        public bool ShareOn { get; set; }          // 아이폰에서 보기
+        public string ShareKey { get; set; }       // 쓰기 열쇠(끄면 지우고, 다시 켜면 새 링크)
+        public string ShareServer { get; set; }    // 비우면 Share.DefaultServer
         public long RemindAfterUnix { get; set; }
         public long LastCheckUnix { get; set; }
 
