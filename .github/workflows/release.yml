@@ -39,4 +39,6 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) { throw "태그 $env:GITHUB_REF_NAME 와 exe 버전 $ver 이(가) 다릅니다" }
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) { throw "$tag 릴리스가 이미 있습니다. pc/src/Program.cs의 버전을 올려 주십시오" }
-          gh release create $tag "pc/dist/MiniMini-$ver.zip" "pc/dist/MiniMini-$ver.zip.sha256" --title "MiniMini $ver" --generate-notes --target $env:GITHUB_SHA
+          # MiniMini.zip은 버전 없는 이름의 사본입니다. README의 받기 링크(releases/latest/download/MiniMini.zip)가 늘 최신을 가리킵니다.
+          Copy-Item "pc/dist/MiniMini-$ver.zip" pc/dist/MiniMini.zip
+          gh release create $tag "pc/dist/MiniMini-$ver.zip" "pc/dist/MiniMini-$ver.zip.sha256" pc/dist/MiniMini.zip --title "MiniMini $ver" --notes-file .github/release-notes.md --target $env:GITHUB_SHA
