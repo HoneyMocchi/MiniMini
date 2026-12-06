@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace MiniMini
+{
+    // 데이터 폴더입니다. 시험할 때는 MINIMINI_HOME으로 다른 폴더를 씁니다.
+    static class Paths
+    {
+        public static string Dir
+        {
+            get
+            {
+                string env = Environment.GetEnvironmentVariable("MINIMINI_HOME");
+                string d = string.IsNullOrEmpty(env) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MiniMini") : env;
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+        public static string Ledger { get { return Path.Combine(Dir, "ledger.jsonl"); } }
+        public static string Settings { get { return Path.Combine(Dir, "settings.json"); } }
+        public static string LogFile { get { return Path.Combine(Dir, "minimini.log"); } }
+    }
+
+    static class Log
+    {
+        static readonly object gate = new object();
+        public static void Write(string s)
+        {
+            lock (gate)
+            {
+                try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + Environment.NewLine, new UTF8Encoding(false)); }
+                catch { }
+            }
+        }
+    }
+
+    static class Json
+    {
+        static readonly JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+        public static Dictionary<string, object> Parse(string s) { return js.Deserialize<Dictionary<string, object>>(s); }
+        public static string Write(object o) { return js.Serialize(o); }
+        public static string Str(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) && v != null ? v.ToString() : null; }
+        public static T Read<T>(string s) { return js.Deserialize<T>(s); }
+    }
+
+    // 업데이트 안내와 측정에 쓰는 설정입니다. 목표는 여기 두지 않고 원장에 남깁니다.
+    sealed class Settings
+    {
+        public string HistoryLog { get; set; }   // 포토샵 작업 내역 로그 파일(없으면 펜 획을 캔버스 증거로)
+        public string SkipVersion { get; set; }
+        public long RemindAfterUnix { get; set; }
+        public long LastCheckUnix { get; set; }
+
+        public static Settings Load()
+        {
+            try { if (File.Exists(Paths.Settings)) return Json.Read<Settings>(File.ReadAllText(Paths.Settings)) ?? new Settings(); }
+            catch (Exception ex) { Log.Write("설정을 읽지 못했습니다: " + ex.Message); }
+            return new Settings();
+        }
+
+        public void Save()
+        {
+            try { File.WriteAllText(Paths.Settings, Json.Write(this), new UTF8Encoding(false)); }
+            catch (Exception ex) { Log.Write("설정을 저장하지 못했습니다: " + ex.Message); }
+        }
+    }
+
+    static class Clock
+    {
+        public static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        public static long NowUnix { get { return (long)(DateTime.UtcNow - Epoch).TotalSeconds; } }
+        public static long ToMinute(DateTime utc) { return (long)Math.Floor((utc - Epoch).TotalMinutes); }
+
+        // 다음 하루가 시작하는(새벽 4시) 순간을 원장의 분으로 돌려줍니다. 새벽 2시라면 아직 어제이므로 오늘 4시입니다.
+        public static long NextDayStartMinute(DateTime nowLocal)
+        {
+            var d = nowLocal.Date.AddHours(Rules.DayStartHour);
+            if (nowLocal >= d) d = d.AddDays(1);
+            return ToMinute(DateTime.SpecifyKind(d, DateTimeKind.Local).ToUniversalTime());
+        }
+    }
+
+    // 윈도우를 켤 때 자동 실행합니다(HKCU Run).
+    static class Autostart
+    {
+        const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "MiniMini";
+
+        public static bool Enabled
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k != null && k.GetValue(Name) != null; }
+            set
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(Key))
+                {
+                    if (value) k.SetValue(Name, "\"" + System.Windows.Forms.Application.ExecutablePath + "\"");
+                    else k.DeleteValue(Name, false);
+                }
+            }
+        }
+
+        // exe를 옮겼으면 등록된 경로를 고칩니다.
+        public static void Repair()
+        {
+            try { if (Enabled) Enabled = true; } catch { }
+        }
+    }
+}

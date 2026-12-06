@@ -1,0 +1,8 @@
+{
+  "name": "minimini-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/achievements.test.mjs && node --test test/stats.test.mjs test/app.smoke.test.mjs"
+  }
+}

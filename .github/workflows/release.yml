@@ -1,0 +1,42 @@
+# 릴리스: 시험 → 빌드 → 셀프테스트 → MiniMini-x.y.z.zip + .sha256을 GitHub 릴리스에 올립니다.
+# 앱은 이 릴리스를 보고 사용자에게 업데이트를 묻습니다.
+#   방법 1) Actions 탭 → "릴리스" → Run workflow (GitHub Desktop만 써도 됩니다. 태그는 exe 버전으로 자동으로 붙습니다)
+#   방법 2) git push origin vX.Y.Z
+name: 릴리스
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 웹 시험
+        run: node web/test/achievements.test.mjs && node --test web/test/stats.test.mjs web/test/app.smoke.test.mjs
+
+      - name: 빌드 · 셀프테스트 · 묶기
+        shell: pwsh
+        run: ./pc/package.ps1
+
+      - name: 릴리스 올리기
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = (Get-Item pc/bin/MiniMini.exe).VersionInfo.ProductVersion
+          $tag = "v$ver"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) { throw "태그 $env:GITHUB_REF_NAME 와 exe 버전 $ver 이(가) 다릅니다" }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { throw "$tag 릴리스가 이미 있습니다. pc/src/Program.cs의 버전을 올려 주십시오" }
+          gh release create $tag "pc/dist/MiniMini-$ver.zip" "pc/dist/MiniMini-$ver.zip.sha256" --title "MiniMini $ver" --generate-notes --target $env:GITHUB_SHA

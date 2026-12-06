@@ -1,0 +1,6 @@
+pc/bin/
+pc/dist/
+probe/*.exe
+probe/probe.log
+web/node_modules/
+*.old
