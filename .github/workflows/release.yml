@@ -22,8 +22,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: 웹 의존성(서버 시험이 @vercel/blob을 씀)
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
       - name: 웹 시험
-        run: node web/test/achievements.test.mjs && node --test web/test/stats.test.mjs web/test/app.smoke.test.mjs
+        run: node web/test/achievements.test.mjs && node --test web/test/stats.test.mjs web/test/app.smoke.test.mjs web/test/server.test.mjs
 
       - name: 빌드 · 셀프테스트 · 묶기
         shell: pwsh

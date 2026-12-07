@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MiniMini 관리</title>
+<style>
+  :root { --bg: #16171b; --surface: #1e1f24; --raise: #26272d; --line: #2c2d33; --text: #ece8e1; --sand: #cdb78f; --mute: #8a8c93; --warm: #ec9270; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 20px; margin: 0 0 18px; display: flex; align-items: center; gap: 12px; }
+  .sub { color: var(--mute); font-size: 12.5px; font-weight: 400; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; overflow-x: auto; }
+  input { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--raise); color: var(--text); font: inherit; width: 240px; }
+  button { height: 34px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; cursor: pointer; }
+  button.primary { background: var(--warm); border-color: var(--warm); color: #2a1a14; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--mute); font-size: 12px; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  a { color: var(--sand); }
+  .msg { color: var(--mute); }
+  .warn { color: var(--warm); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>MiniMini 관리 <span class="sub" id="count"></span><button id="out" hidden style="margin-left:auto">잠그기</button></h1>
+  <div class="card" id="box"></div>
+</div>
+<script>
+  // 공유를 켠 사람 목록입니다. 관리 비밀번호(Vercel 환경 변수 ADMIN_TOKEN)는 이 탭이 열려 있는 동안만 기억합니다.
+  const box = document.getElementById('box'), count = document.getElementById('count'), out = document.getElementById('out');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const hm = sec => { const m = Math.round(sec / 60); if (m < 60) return m + '분'; const h = Math.floor(m / 60), r = m % 60; return r ? `${h}시간 ${r}분` : `${h}시간`; };
+  const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
+  const nowSec = () => Date.now() / 1000;
+
+  function ask(note) {
+    out.hidden = true; count.textContent = '';
+    box.innerHTML = `<form id="f" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="password" id="pw" placeholder="관리 비밀번호" autocomplete="current-password" autofocus><button class="primary">열기</button>${note ? `<span class="warn">${esc(note)}</span>` : ''}</form>`;
+    document.getElementById('f').onsubmit = ev => { ev.preventDefault(); sessionStorage.setItem('mm.admin', document.getElementById('pw').value); load(); };
+  }
+
+  async function load() {
+    const token = sessionStorage.getItem('mm.admin');
+    if (!token) return ask();
+    box.innerHTML = '<span class="msg">불러오는 중</span>';
+    let r;
+    try { r = await fetch('api/admin', { headers: { 'X-MiniMini-Admin': token }, cache: 'no-store' }); }
+    catch (e) { box.innerHTML = '<span class="warn">서버에 닿지 못했습니다</span>'; return; }
+    if (r.status === 401) { sessionStorage.removeItem('mm.admin'); return ask('비밀번호가 맞지 않습니다'); }
+    if (r.status === 503) { box.innerHTML = '<span class="warn">관리 기능이 꺼져 있습니다(ADMIN_TOKEN 없음)</span>'; return; }
+    if (!r.ok) { box.innerHTML = `<span class="warn">불러오지 못했습니다(${r.status})</span>`; return; }
+    const { users } = await r.json();
+    out.hidden = false;
+    count.textContent = `공유 중 ${users.length}명`;
+    if (!users.length) { box.innerHTML = '<span class="msg">아직 공유한 사람이 없습니다</span>'; return; }
+    box.innerHTML = `<table><tr><th>별명</th><th>마지막 기록</th><th class="r">오늘</th><th class="r">이번 주</th><th class="r">연속</th><th class="r">레벨</th><th class="r">모두</th><th class="r">친구</th><th>버전</th><th></th></tr>`
+      + users.map(u => {
+        const day = u.day && u.day.end > nowSec() ? u.day.sec : 0, week = u.week && u.week.end > nowSec() ? u.week : { sec: 0, days: 0, goal: u.week ? u.week.goal : 0 };
+        return `<tr><td>${esc(u.nick)}</td><td>${ago(u.at)}</td><td class="r">${hm(day)}</td><td class="r">${hm(week.sec)} · ${week.days}/${week.goal}일</td><td class="r">${u.streak || 0}주</td><td class="r">${u.level || 0}</td><td class="r">${hm(u.total || 0)}</td><td class="r">${u.friends}</td><td>${esc(u.version)}</td><td><a href="/?k=${esc(u.k)}&admin=1" target="_blank" rel="noopener">전체 기록</a></td></tr>`;
+      }).join('') + '</table>';
+  }
+  out.onclick = () => { sessionStorage.removeItem('mm.admin'); ask(); };
+  load();
+</script>
+</body>
+</html>

@@ -58,6 +58,7 @@ namespace MiniMini
                 GoalTests(Path.Combine(dir, "goal.jsonl"));
                 UpdateTests(dir);
                 MeterTests();
+                Check("별명: 제어 문자 · < > 빼고 공백 하나로, 20글자까지, 비면 null", Settings.CleanNick("  하나\u0000<b>  둘\t셋 ") == "하나b 둘셋" && Settings.CleanNick(" \u0001 ") == null && Settings.CleanNick(new string('가', 30)).Length == 20 && Settings.NewNick().StartsWith("그림친구 "));
                 Check("화면 스타일: 모르는 값 · 빈 값은 다크, 아는 값은 그대로", new Settings { Theme = "rainbow" }.ThemeOrDefault == "dark" && new Settings().ThemeOrDefault == "dark" && new Settings { Theme = "pink" }.ThemeOrDefault == "pink" && !Json.Write(new Settings()).Contains("ThemeOrDefault"));
                 HistoryTests(Path.Combine(dir, "history.txt"));
                 ExternalWriterTests(Path.Combine(dir, "shared.jsonl"));

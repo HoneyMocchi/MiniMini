@@ -52,7 +52,7 @@ probe\  펜 입력 · 포토샵 작업 내역 진단 도구
 
 새 릴리스가 나오면 앱이 먼저 묻습니다. **업데이트**는 받은 파일을 SHA-256으로 확인한 뒤 바꾸고 다시 시작하며, 새 버전이 20초 안에 정상으로 뜨지 않으면 이전 버전으로 되돌립니다. **나중에**는 하루 뒤, **이 버전 건너뛰기**는 다음 버전까지 묻지 않습니다. 확인은 시작 30초 뒤와 그 뒤 6시간마다 합니다.
 
-## 아이폰에서 보기 (Vercel)
+## 공유 · 아이폰 · 친구 (Vercel)
 
 ```
 PC(Share.cs) ──PUT gzip──▶ minimini-view.vercel.app/api/data ──▶ 비공개 Vercel Blob v1/<k>.json.gz
@@ -62,7 +62,31 @@ PC(Share.cs) ──PUT gzip──▶ minimini-view.vercel.app/api/data ──▶
 - 쓰기 열쇠는 PC의 settings.json(`ShareKey`)에만 있습니다. 읽기 열쇠 `k`는 sha256(쓰기 열쇠) 앞 20바이트의 base32(`web/api/_key.js`, `Share.ReadKey`)이고, 저장 이름이기도 해서 다른 열쇠로는 남의 사본을 덮지 못합니다.
 - PC는 기록이 바뀌었을 때 10분에 한 번까지만 올립니다(무료 요금제의 쓰기 횟수를 아끼려고). 끄면 DELETE로 지우고 열쇠도 버립니다.
 - 서버 주소는 `Share.DefaultServer`이고, settings.json의 `ShareServer`로 바꿀 수 있습니다.
-- Vercel 프로젝트 `minimini-view`(루트 = `web`, 함수와 Blob 모두 서울 `icn1`)입니다. 배포는 `cd web` 후 `vercel deploy --prod`입니다.
+- Vercel 프로젝트 `minimini-view`(루트 = `web`, 함수와 Blob 모두 서울 `icn1`)입니다. 배포는 `cd web` 후 `vercel deploy --prod`입니다(GitHub와 연결되어 있지 않아 손으로 배포).
+- 공유는 처음 켤 때 기본으로 켜집니다(`SharingChosen`). 그 뒤로는 사용자가 고른 대로 둡니다.
+
+### 저장소 배치(비공개 Blob, `web/api/_store.js`)
+
+| 경로 | 내용 | 누가 보나 |
+|---|---|---|
+| `v1/<k>.json.gz` | PC가 올린 사본 전체(분 기록 · 목표 · 별명) | 본인 아이폰(`/?k=`), 관리자 |
+| `v1/s/<k>.json` | 요약(`_summary.js`): 별명 · 오늘 · 이번 주 · 연속 · 레벨 · 최근 업적 3개(날짜만) | 친구, 관리자 |
+| `v1/f/<k>.json` | 친구들의 `k` 목록 | 서버 안에서만(밖으로는 `fid` = sha256("friend:"+k) 16글자) |
+| `v1/i/<CODE>.json` | 초대 코드(만든 사람 `k`, 만료) | 서버 안에서만, 7일 · 한 번 쓰면 지움 |
+
+- PUT `/api/data`가 사본과 요약을 함께 씁니다. DELETE는 사본 · 요약 · 친구 목록을 지우고, 친구들의 목록에서도 나를 뺍니다.
+- `/api/friends`: GET(쓰기 열쇠 머리글, 또는 아이폰의 `?k=`) → `{on, me, friends}`. POST(쓰기 열쇠만) `invite` · `accept` · `remove`. PC 화면은 MiniMini(`GET/POST api/friends`)를 거쳐 부릅니다.
+- 친구는 최대 50명, 서로 맺어집니다. 요약에는 분 단위 시각이 들어가지 않습니다(`test/server.test.mjs`가 확인).
+
+### 관리자
+
+- `/admin.html` → `/api/admin`. Vercel 환경 변수 `ADMIN_TOKEN`과 같은 비밀번호를 넣어야 하고, 없으면 503(꺼짐)입니다. 비밀번호는 브라우저 탭이 열려 있는 동안만 기억합니다.
+- 목록의 **전체 기록**은 `/?k=…&admin=1`로 열려서, 관리자의 브라우저가 그 링크를 자기 것으로 기억하지 않습니다.
+- 설정: `cd web` → `vercel env add ADMIN_TOKEN production` → 다시 배포.
+
+### 버전
+
+- `web/app.html`의 `WEB_VERSION`은 `pc/src/Program.cs`의 버전과 같아야 합니다(`app.smoke.test.mjs`가 확인). 아이폰 화면 아래에 "MiniMini 웹버전 · PC 버전"으로 나옵니다.
 
 ## 릴리스
 

@@ -73,6 +73,7 @@ namespace MiniMini
                     try { Autostart.Enabled = true; cfg.AutostartChosen = true; cfg.Save(); Log.Write("윈도우 시작 시 실행을 기본으로 켰습니다"); }
                     catch (Exception ex) { Log.Write("시작 시 실행을 켜지 못했습니다: " + ex.Message); }
                 }
+                if (Settings.CleanNick(cfg.Nick) == null) { cfg.Nick = Settings.NewNick(); cfg.Save(); }
                 history.SetPath(cfg.HistoryLog, 0);
                 CountToday();
             }
@@ -84,6 +85,18 @@ namespace MiniMini
 
             tray = new NotifyIcon { Icon = Icons.App(SystemInformation.SmallIconSize.Width), Text = "MiniMini " + CurrentVersion, Visible = true, ContextMenuStrip = BuildMenu() };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenHub(null); };
+
+            if (!opt.Demo && !cfg.SharingChosen)
+            {
+                // 처음 켰을 때는 기록 공유를 켭니다(애플 피트니스처럼 기본은 켬). 설정에서 끄면 그 뒤로는 건드리지 않습니다.
+                cfg.SharingChosen = true;
+                cfg.Save();
+                if (!cfg.ShareOn)
+                {
+                    ThreadPool.QueueUserWorkItem(_ => { try { SetShare(true); } catch (Exception ex) { Log.Write("기록 공유를 켜지 못했습니다: " + ex.Message); } });
+                    Balloon("기록 공유를 켰습니다. 초대한 친구에게 요약이 보입니다(설정 → 공유에서 끌 수 있음)");
+                }
+            }
 
             nextCheckUnix = Clock.NowUnix + 30;   // 시작하고 30초 뒤 처음 확인
             tick = new System.Windows.Forms.Timer { Interval = 250 };   // 초가 바뀔 때만 일합니다(1초 타이머는 조금씩 밀려 초를 놓칩니다)
@@ -301,7 +314,31 @@ namespace MiniMini
                 case "POST update": return ApiReply.Ok(UpdateJson());
                 case "POST share":
                     if (opt.Demo) return ApiReply.Fail(409, "demo");
+                    if (!cfg.SharingChosen) host.Invoke((Action)(() => { cfg.SharingChosen = true; cfg.Save(); }));
                     return ApiReply.Ok(SetShare(req != null && req.ContainsKey("on") && true.Equals(req["on"])));
+                case "POST nick":
+                    {
+                        if (opt.Demo) return ApiReply.Fail(409, "demo");
+                        string nick = Settings.CleanNick(Json.Str(req, "nick"));
+                        if (nick == null) return ApiReply.Fail(400, "nick");
+                        host.Invoke((Action)(() => { cfg.Nick = nick; cfg.Save(); }));
+                        Log.Write("별명: " + nick);
+                        ResendNow();   // 친구 화면에 바로 보이도록 다시 올립니다
+                        return ApiReply.Ok(ShareJson());
+                    }
+                case "GET friends":
+                case "POST friends":
+                    {
+                        if (opt.Demo) return ApiReply.Fail(409, "demo");
+                        string key = cfg.ShareKey;
+                        if (!cfg.ShareOn || key == null) return method == "GET" ? ApiReply.Ok("{\"on\":false,\"friends\":[]}") : ApiReply.Fail(409, "share off");
+                        try
+                        {
+                            var r = Share.Friends(Share.Server(cfg), key, method == "POST" ? (body.Length > 0 ? body : "{}") : null);
+                            return new ApiReply { Status = r.Key, Json = r.Value.Length > 0 ? r.Value : "{}" };
+                        }
+                        catch (Exception ex) { Log.Write("친구 목록을 가져오지 못했습니다: " + ex.Message); return ApiReply.Fail(502, "network"); }
+                    }
                 case "POST history":
                     {
                         if (opt.Demo) return ApiReply.Fail(409, "demo");
@@ -456,7 +493,7 @@ namespace MiniMini
             lock (shareGate)
             {
                 if (!cfg.ShareOn || cfg.ShareKey == null) return "{\"on\":false}";
-                return "{\"on\":true,\"link\":" + Json.Write(Share.Link(Share.Server(cfg), cfg.ShareKey)) + ",\"at\":" + shareAt + ",\"error\":" + (shareError != null ? "true" : "false") + "}";
+                return "{\"on\":true,\"link\":" + Json.Write(Share.Link(Share.Server(cfg), cfg.ShareKey)) + ",\"nick\":" + Json.Write(cfg.Nick) + ",\"at\":" + shareAt + ",\"error\":" + (shareError != null ? "true" : "false") + "}";
             }
         }
 
@@ -494,7 +531,7 @@ namespace MiniMini
                     len = ledger.Length;
                     gen = ledger.Generation;
                 }
-                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion) + ",\"theme\":" + Json.Write(cfg.ThemeOrDefault)
+                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion) + ",\"theme\":" + Json.Write(cfg.ThemeOrDefault) + ",\"nick\":" + Json.Write(cfg.Nick)
                     + ",\"tzMin\":" + (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes + ",\"goals\":" + GoalsJson(goals) + ",\"beats\":[";
                 var gz = Share.Gzip(new ArraySegment<byte>(Encoding.UTF8.GetBytes(head)), new ArraySegment<byte>(buf, 0, blen), new ArraySegment<byte>(Encoding.ASCII.GetBytes("]}")));
                 Share.Upload(server, key, gz);
@@ -534,18 +571,25 @@ namespace MiniMini
             if (on)
             {
                 // 켜자마자 한 번 올려서, 화면이 링크와 함께 성공 여부를 바로 보여 주게 합니다.
-                bool mine;
-                lock (shareGate) { mine = !shareBusy; if (mine) { shareBusy = true; shareTry = Clock.NowUnix; } }
-                if (mine) ShareNow();
-                Log.Write("아이폰에서 보기를 켰습니다");
+                ResendNow();
+                Log.Write("기록 공유를 켰습니다");
             }
             else
             {
                 string server = Share.Server(cfg);
                 ThreadPool.QueueUserWorkItem(_ => { try { Share.Delete(server, oldKey); } catch (Exception ex) { Log.Write("아이폰용 사본을 지우지 못했습니다: " + ex.Message); } });
-                Log.Write("아이폰에서 보기를 껐습니다");
+                Log.Write("기록 공유를 껐습니다");
             }
             return ShareJson();
+        }
+
+        // 지금 바로 올립니다. 이미 올리는 중이면 다음 MaybeShare가 다시 올리도록 표시만 합니다(웹 서버 · 스레드 풀에서 부름).
+        void ResendNow()
+        {
+            if (opt.Demo || !cfg.ShareOn || cfg.ShareKey == null) return;
+            bool mine;
+            lock (shareGate) { shareSentLen = -1; mine = !shareBusy; if (mine) { shareBusy = true; shareTry = Clock.NowUnix; } else shareTry = 0; }
+            if (mine) ShareNow();
         }
 
         string SenseJson()

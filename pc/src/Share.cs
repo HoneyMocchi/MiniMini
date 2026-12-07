@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -59,6 +60,30 @@ namespace MiniMini
 
         public static void Upload(string server, string key, byte[] gz) { Send("PUT", server, key, gz); }
         public static void Delete(string server, string key) { Send("DELETE", server, key, null); }
+
+        // 친구 API(web/api/friends.js)를 그대로 거쳐 줍니다. 서버가 돌려준 상태 코드와 본문을 그대로 돌려줍니다.
+        public static KeyValuePair<int, string> Friends(string server, string key, string jsonBody)
+        {
+            var req = (HttpWebRequest)WebRequest.Create(server + "/api/friends");
+            req.Method = jsonBody == null ? "GET" : "POST";
+            req.UserAgent = "MiniMini/" + App.CurrentVersion + " (Windows)";
+            req.Headers["X-MiniMini-Key"] = key;
+            req.Timeout = 20000;
+            req.ReadWriteTimeout = 20000;
+            if (jsonBody != null)
+            {
+                var body = Encoding.UTF8.GetBytes(jsonBody);
+                req.ContentType = "application/json";
+                req.ContentLength = body.Length;
+                using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+            }
+            HttpWebResponse r;
+            try { r = (HttpWebResponse)req.GetResponse(); }
+            catch (WebException ex) { r = ex.Response as HttpWebResponse; if (r == null) throw; }
+            using (r)
+            using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+                return new KeyValuePair<int, string>((int)r.StatusCode, sr.ReadToEnd());
+        }
 
         static void Send(string method, string server, string key, byte[] body)
         {
