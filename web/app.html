@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>MiniMini</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -19,6 +19,46 @@
     --text: #ece8e1; --sand: #cdb78f; --time: #8fa1b5; --mute: #8a8c93; --warm: #ec9270;
     --r1: #FF8A65; --r2: #FFC857; --r3: #6EE7B7; --r4: #60C5FA; --r5: #A78BFA; --r6: #F472B6;
     --bar: #d06a44; --bar-now: #ef8d61;
+    --side: #18191d; --chip: #3a2c26; --overlay: rgba(10, 10, 12, .86); --tip-bg: #0f1013; --tip-text: #ece8e1;
+    --on-warm: #2a1a14; --warm-hot: #f4a484; --switch-on: #5a3a2e;
+    --h1: #7d4532; --h2: #a85638; --h3: #d06a44; --h4: #ef8d61; --h5: #ffb894;   /* 기록 칸: 한 색상 5단계 */
+    color-scheme: dark;
+  }
+  /* 화면 스타일: 설정 → 화면에서 고릅니다. html의 data-theme이 바뀌면 아래 값이 위의 기본(다크)을 덮습니다. */
+  html[data-theme="navy"] {
+    --bg: #0f1626; --surface: #162034; --raise: #1f2b44; --line: #26334d; --grid: #2a3854; --axis: #3e4e6e;
+    --text: #e6ecf5; --sand: #9fb8e0; --time: #8fb0c9; --mute: #7f8ba3; --warm: #6ea8ff;
+    --bar: #3f7fe0; --bar-now: #6ea8ff;
+    --side: #111a2c; --chip: #1f3150; --overlay: rgba(6, 10, 20, .88); --tip-bg: #0a101c; --tip-text: #e6ecf5;
+    --on-warm: #0b1a33; --warm-hot: #8fbcff; --switch-on: #284a7a;
+    --h1: #1f3d6e; --h2: #2b569a; --h3: #3f7fe0; --h4: #6ea8ff; --h5: #a9cdff;
+  }
+  html[data-theme="white"] {
+    --bg: #f6f5f2; --surface: #ffffff; --raise: #ecebe7; --line: #e2e0db; --grid: #e6e4df; --axis: #c4c1ba;
+    --text: #24252a; --sand: #8a6a35; --time: #4f6b88; --mute: #6e7077; --warm: #d4633a;
+    --bar: #e07a50; --bar-now: #c75a30;
+    --side: #efeee9; --chip: #fbe3d8; --overlay: rgba(246, 245, 242, .9); --tip-bg: #2a2b30; --tip-text: #f4f2ee;
+    --on-warm: #ffffff; --warm-hot: #e37750; --switch-on: #f3c2ad;
+    --h1: #fbd5c4; --h2: #f6ab8a; --h3: #ec8559; --h4: #d4633a; --h5: #a8461f;
+    color-scheme: light;
+  }
+  html[data-theme="pink"] {
+    --bg: #fff5f8; --surface: #ffffff; --raise: #fbe4ec; --line: #f6d5e1; --grid: #f8dde7; --axis: #e3b3c5;
+    --text: #3a2530; --sand: #b0507a; --time: #8a5f7a; --mute: #8f6f7d; --warm: #e8508a;
+    --bar: #f07aa6; --bar-now: #d93f7a;
+    --side: #ffedf3; --chip: #ffd9e7; --overlay: rgba(255, 245, 248, .9); --tip-bg: #3a2530; --tip-text: #ffffff;
+    --on-warm: #ffffff; --warm-hot: #f06c9d; --switch-on: #f7b6cf;
+    --h1: #fcd3e2; --h2: #f8a8c6; --h3: #f07aa6; --h4: #e8508a; --h5: #b8306a;
+    color-scheme: light;
+  }
+  html[data-theme="mint"] {
+    --bg: #f2faf7; --surface: #ffffff; --raise: #def2ea; --line: #cfe9df; --grid: #d8eee5; --axis: #a6d3c2;
+    --text: #1f3330; --sand: #2f7f6a; --time: #4f7a8a; --mute: #63807a; --warm: #1fa588;
+    --bar: #3cbf9f; --bar-now: #178a71;
+    --side: #e8f6f0; --chip: #ccefe3; --overlay: rgba(242, 250, 247, .9); --tip-bg: #1f3330; --tip-text: #ffffff;
+    --on-warm: #ffffff; --warm-hot: #23b897; --switch-on: #a6e3d1;
+    --h1: #c9efe2; --h2: #93dcc4; --h3: #3cbf9f; --h4: #1fa588; --h5: #127560;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
@@ -26,7 +66,7 @@
   body { display: flex; }
 
   /* 옆 메뉴 · 아래 탭 */
-  .side { width: 196px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--line); background: #18191d; }
+  .side { width: 196px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--side); }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; font-weight: 800; font-size: 16px; letter-spacing: -.2px; }
   .side nav { display: flex; flex-direction: column; gap: 2px; }
   .side nav button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: var(--mute); cursor: pointer; text-align: left; }
@@ -35,7 +75,7 @@
   .side nav button.on { background: var(--raise); color: var(--text); }
   .side nav button.on svg { color: var(--warm); }
   .side .foot { margin-top: auto; padding: 0 10px; color: var(--mute); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
-  .demo { align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #3a2c26; color: var(--warm); }
+  .demo { align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--warm); }
   main { flex: 1; overflow-y: auto; }
   .page { max-width: 940px; margin: 0 auto; padding: 28px 28px 64px; }
   h1 { font-size: 20px; margin: 0 0 18px; font-weight: 700; display: flex; align-items: center; gap: 12px; }
@@ -117,7 +157,7 @@
   .icon-btn.on { color: var(--sand); border-color: var(--sand); }
 
   /* 큰 동전 */
-  #big { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(10, 10, 12, .86); backdrop-filter: blur(8px); touch-action: none; z-index: 10; }
+  #big { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: var(--overlay); backdrop-filter: blur(8px); touch-action: none; z-index: 10; }
   #big.on { display: flex; }
   #big .n { font-size: 19px; margin-top: 18px; font-weight: 700; }
   #big .d { color: var(--mute); font-size: 13px; }
@@ -149,7 +189,7 @@
   @media (max-width: 720px) { .charts { grid-template-columns: 1fr; } }
   .hit { fill: transparent; cursor: default; }
   .hit:hover + .barmark, .barmark.hot { filter: brightness(1.18); }
-  #tip { position: fixed; pointer-events: none; z-index: 20; background: #0f1013; border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 6px 9px; border-radius: 8px; white-space: nowrap; opacity: 0; transition: opacity .1s; }
+  #tip { position: fixed; pointer-events: none; z-index: 20; background: var(--tip-bg); border: 1px solid var(--line); color: var(--tip-text); font-size: 12px; padding: 6px 9px; border-radius: 8px; white-space: nowrap; opacity: 0; transition: opacity .1s; }
   #tip.on { opacity: 1; }
 
   /* 설정 */
@@ -164,15 +204,15 @@
   .btn { height: 34px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: none; cursor: pointer; }
   .btn:hover:not(:disabled) { background: var(--raise); }
   .btn:disabled { opacity: .4; cursor: default; }
-  .btn.primary { background: var(--warm); border-color: var(--warm); color: #2a1a14; font-weight: 700; }
-  .btn.primary:hover:not(:disabled) { background: #f4a484; }
+  .btn.primary { background: var(--warm); border-color: var(--warm); color: var(--on-warm); font-weight: 700; }
+  .btn.primary:hover:not(:disabled) { background: var(--warm-hot); border-color: var(--warm-hot); }
   .note { color: var(--mute); font-size: 12.5px; }
   .note.warn { color: var(--warm); }
   .switch { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
   .switch input { display: none; }
   .switch i { width: 40px; height: 23px; border-radius: 99px; background: var(--raise); position: relative; transition: background .2s; flex: none; }
   .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: var(--mute); transition: transform .2s, background .2s; }
-  .switch input:checked + i { background: #5a3a2e; }
+  .switch input:checked + i { background: var(--switch-on); }
   .switch input:checked + i::after { transform: translateX(17px); background: var(--warm); }
   .switch input:disabled + i { opacity: .4; }
   .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -183,9 +223,26 @@
   .share-txt { display: flex; flex-direction: column; gap: 10px; }
   .live { width: 9px; height: 9px; border-radius: 50%; background: var(--r3); box-shadow: 0 0 0 0 rgba(110, 231, 183, .6); animation: live 1.8s ease-out infinite; }
   @keyframes live { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, .55); } 100% { box-shadow: 0 0 0 9px rgba(110, 231, 183, 0); } }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .theme-opt { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 9px; border: 1px solid var(--line); border-radius: 12px; background: none; cursor: pointer; color: var(--mute); font-size: 12.5px; }
+  .theme-opt:hover { background: var(--raise); color: var(--text); }
+  .theme-opt.on { border-color: var(--warm); color: var(--text); box-shadow: inset 0 0 0 1px var(--warm); }
+  .theme-opt .sw { position: relative; width: 100%; height: 40px; border-radius: 8px; background: var(--a); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .25); overflow: hidden; }
+  .theme-opt .sw::before { content: ''; position: absolute; left: 9px; top: 9px; width: 34px; height: 8px; border-radius: 99px; background: var(--c); opacity: .9; }
+  .theme-opt .sw::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--b); }
   .off-msg { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--mute); }
   @media (prefers-reduced-motion: reduce) { .stage { animation: none; } .ring, .ring .cap, .meter i, .tilt > div { transition: none !important; } }
 </style>
+<script id="theme-boot">
+  // 화면 스타일은 그리기 전에 정합니다(어두운 화면이 번쩍이지 않게). 고른 값은 PC 설정에 남고, 여기에도 마지막 값을 기억해 둡니다.
+  (function () {
+    try {
+      var c = localStorage.getItem('minimini.theme') || 'dark';
+      if (c === 'system') c = matchMedia('(prefers-color-scheme: light)').matches ? 'white' : 'dark';
+      document.documentElement.setAttribute('data-theme', c);
+    } catch (e) { }
+  })();
+</script>
 </head>
 <body>
 <aside class="side">
@@ -212,7 +269,32 @@
   const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
   if (phone && /^[a-z2-7]{32}$/.test(phoneKey)) localStorage.setItem('minimini.k', phoneKey);
   const RING = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
-  const HEAT = ['#7d4532', '#a85638', '#d06a44', '#ef8d61', '#ffb894'];   // 한 색상 5단계(어두운 바탕 검사 통과)
+  const HEAT = [1, 2, 3, 4, 5].map(i => `var(--h${i})`);   // 한 색상 5단계, 실제 색은 화면 스타일마다 CSS에 있습니다
+  // 화면 스타일. a = 바탕, b = 강조색, c = 글자색(고르는 칸의 미리보기에만 씁니다)
+  const THEMES = [
+    ['system', '시스템', 'linear-gradient(135deg, #16171b 50%, #f6f5f2 50%)', '#ec9270', '#8a8c93'],
+    ['dark', '다크', '#16171b', '#ec9270', '#ece8e1'],
+    ['navy', '네이비', '#0f1626', '#6ea8ff', '#e6ecf5'],
+    ['white', '화이트', '#f6f5f2', '#d4633a', '#24252a'],
+    ['pink', '핑크', '#fff5f8', '#e8508a', '#3a2530'],
+    ['mint', '민트', '#f2faf7', '#1fa588', '#1f3330'],
+  ];
+  const lightMq = matchMedia('(prefers-color-scheme: light)');
+  let themeChoice = 'dark';
+  try { themeChoice = localStorage.getItem('minimini.theme') || 'dark'; } catch (e) { }
+  // 고른 값(system 포함)을 기억하고, 실제로 칠할 스타일을 html에 붙입니다. 창 위 띠 색(theme-color)도 바탕색에 맞춥니다.
+  function applyTheme(choice) {
+    if (!THEMES.some(t => t[0] === choice)) choice = 'dark';
+    themeChoice = choice;
+    try { localStorage.setItem('minimini.theme', choice); } catch (e) { }
+    const t = choice === 'system' ? (lightMq.matches ? 'white' : 'dark') : choice;
+    document.documentElement.setAttribute('data-theme', t);
+    const bg = { dark: '#16171b', navy: '#0f1626', white: '#f6f5f2', pink: '#fff5f8', mint: '#f2faf7' }[t];
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', bg);
+  }
+  applyTheme(themeChoice);
+  if (lightMq.addEventListener) lightMq.addEventListener('change', () => { if (themeChoice === 'system') applyTheme('system'); });
   const VIEWS = [
     ['today', '오늘', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/>'],
     ['records', '기록', '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
@@ -270,6 +352,7 @@
         const r = await api('state' + (state && state.rev && !force ? '?rev=' + encodeURIComponent(state.rev) : ''));
         if (r.same && hour === lastHour) return;
         if (!r.same) state = r;
+        if (state.theme && state.theme !== themeChoice) applyTheme(state.theme);
         lastHour = hour;
       }
       catch (e) { document.getElementById('main').innerHTML = '<div class="off-msg">MiniMini가 꺼져 있습니다</div>'; state = null; return; }
@@ -285,6 +368,7 @@
         const hour = Math.floor(Date.now() / 3600000);
         if (state && state.at === d.at && hour === lastHour) { render(); return; }   // 몇 분 전인지만 새로
         lastHour = hour;
+        if (d.theme && d.theme !== themeChoice) applyTheme(d.theme);
         state = { phone: true, demo: false, at: d.at, version: d.version, tzMin: d.tzMin, goals: d.goals, beats: d.beats, repo: 'HoneyMocchi/MiniMini', ledger: { ok: true } };
       }
       catch (e) { if (!state) msg('기록을 불러오지 못했습니다'); return; }
@@ -574,6 +658,8 @@
       <div class="card form">${senseRows()}</div>
       <h2>아이폰</h2>
       <div class="card">${shareRows()}</div>
+      <h2>화면</h2>
+      <div class="card"><div class="themes">${THEMES.map(([id, name, a, b, c]) => `<button class="theme-opt${id === themeChoice ? ' on' : ''}" data-pick-theme="${id}" aria-pressed="${id === themeChoice}" style="--a:${a};--b:${b};--c:${c}"><span class="sw"></span>${name}</button>`).join('')}</div></div>
       <h2>일반</h2>
       <div class="card"><label class="switch"><span>윈도우 시작 시 실행</span><input type="checkbox" id="auto" ${state.autostart ? 'checked' : ''} ${dis}><i></i></label></div>
       <h2>업데이트</h2>
@@ -616,7 +702,16 @@
     };
     const copy = document.getElementById('copylink');
     if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText(state.share.link); copy.textContent = '복사했습니다'; } catch (e) { } };
-    document.getElementById('auto').onchange =async ev => { try { state.autostart = (await api('autostart', { on: ev.target.checked })).on; } catch (e) { ev.target.checked = !ev.target.checked; } };
+    document.querySelectorAll('[data-pick-theme]').forEach(b => b.onclick = async () => {
+      const prev = themeChoice;
+      applyTheme(b.dataset.pickTheme);
+      render();
+      if (live) {
+        try { state.theme = (await api('theme', { theme: themeChoice })).theme; }
+        catch (e) { applyTheme(prev); render(); }
+      }
+    });
+    document.getElementById('auto').onchange = async ev => { try { state.autostart = (await api('autostart', { on: ev.target.checked })).on; } catch (e) { ev.target.checked = !ev.target.checked; } };
     document.getElementById('upd').onclick = async ev => {
       const note = document.getElementById('updnote');
       ev.target.disabled = true; note.className = 'note grow'; note.textContent = '확인하는 중';

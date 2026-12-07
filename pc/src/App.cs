@@ -67,6 +67,12 @@ namespace MiniMini
             if (!opt.Demo)
             {
                 sensor = new Sensor(OnPen);
+                if (!cfg.AutostartChosen)
+                {
+                    // 처음 켰을 때는 윈도우 시작 시 실행을 켜 둡니다. 설정에서 끄면 그 뒤로는 건드리지 않습니다.
+                    try { Autostart.Enabled = true; cfg.AutostartChosen = true; cfg.Save(); Log.Write("윈도우 시작 시 실행을 기본으로 켰습니다"); }
+                    catch (Exception ex) { Log.Write("시작 시 실행을 켜지 못했습니다: " + ex.Message); }
+                }
                 history.SetPath(cfg.HistoryLog, 0);
                 CountToday();
             }
@@ -278,8 +284,20 @@ namespace MiniMini
                     }
                 case "POST autostart":
                     if (opt.Demo) return ApiReply.Fail(409, "demo");
-                    Autostart.Enabled = req != null && req.ContainsKey("on") && true.Equals(req["on"]);
+                    {
+                        bool on = req != null && req.ContainsKey("on") && true.Equals(req["on"]);
+                        // 설정 저장은 다른 곳(작업 내역 로그 고르기)처럼 UI 스레드에서 합니다.
+                        host.Invoke((Action)(() => { Autostart.Enabled = on; if (!cfg.AutostartChosen) { cfg.AutostartChosen = true; cfg.Save(); } }));
+                    }
                     return ApiReply.Ok("{\"on\":" + (Autostart.Enabled ? "true" : "false") + "}");
+                case "POST theme":
+                    {
+                        string theme = Json.Str(req, "theme");
+                        if (Array.IndexOf(Settings.Themes, theme) < 0) return ApiReply.Fail(400, "theme");
+                        if (opt.Demo) return ApiReply.Ok("{\"theme\":" + Json.Write(theme) + "}");
+                        host.Invoke((Action)(() => { cfg.Theme = theme; cfg.Save(); }));
+                        return ApiReply.Ok("{\"theme\":" + Json.Write(cfg.ThemeOrDefault) + "}");
+                    }
                 case "POST update": return ApiReply.Ok(UpdateJson());
                 case "POST share":
                     if (opt.Demo) return ApiReply.Fail(409, "demo");
@@ -406,6 +424,7 @@ namespace MiniMini
                 .Append(",\"demo\":").Append(opt.Demo ? "true" : "false")
                 .Append(",\"tzMin\":").Append((int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes)
                 .Append(",\"autostart\":").Append(auto ? "true" : "false")
+                .Append(",\"theme\":").Append(Json.Write(opt.Demo ? "dark" : cfg.ThemeOrDefault))
                 .Append(",\"ledger\":{\"ok\":").Append(broken < 0 ? "true" : "false").Append(",\"brokenAt\":").Append(broken).Append('}')
                 .Append(",\"goals\":").Append(GoalsJson(goals))
                 .Append(",\"sense\":").Append(SenseJson())
@@ -475,7 +494,7 @@ namespace MiniMini
                     len = ledger.Length;
                     gen = ledger.Generation;
                 }
-                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion)
+                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion) + ",\"theme\":" + Json.Write(cfg.ThemeOrDefault)
                     + ",\"tzMin\":" + (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes + ",\"goals\":" + GoalsJson(goals) + ",\"beats\":[";
                 var gz = Share.Gzip(new ArraySegment<byte>(Encoding.UTF8.GetBytes(head)), new ArraySegment<byte>(buf, 0, blen), new ArraySegment<byte>(Encoding.ASCII.GetBytes("]}")));
                 Share.Upload(server, key, gz);

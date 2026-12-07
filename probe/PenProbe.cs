@@ -196,7 +196,7 @@ namespace MiniMini.Probe
             {
                 var r = new[] { new N.RAWINPUTDEVICE { UsagePage = (ushort)(key >> 16), Usage = (ushort)(key & 0xFFFF), Flags = N.RIDEV_INPUTSINK, Target = hwnd } };
                 bool ok = N.RegisterRawInputDevices(r, 1, (uint)Marshal.SizeOf(typeof(N.RAWINPUTDEVICE)));
-                Out(string.Format("  페이지 {0:X4} 용도 {1:X2}: {2}", key >> 16, key & 0xFFFF, ok ? "됨" : "실패 " + Marshal.GetLastWin32Error()));
+                Out(string.Format("  페이지 {0:X4} 용도 {1:X2}: {2}", (key >> 16) & 0xFFFF, key & 0xFFFF, ok ? "됨" : "실패 " + Marshal.GetLastWin32Error()));
             }
         }
 

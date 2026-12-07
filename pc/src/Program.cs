@@ -11,8 +11,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("MiniMini — 순수 그림 시간 기록")]
 [assembly: System.Reflection.AssemblyProduct("MiniMini")]
 // 버전을 올릴 때는 아래 두 줄을 함께 바꿉니다. 릴리스 태그(vX.Y.Z)와 zip 이름은 InformationalVersion을 따릅니다.
-[assembly: System.Reflection.AssemblyFileVersion("0.3.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.3.1")]
 [assembly: System.Reflection.AssemblyVersion("0.0.0.0")]
 
 namespace MiniMini
@@ -21,7 +21,7 @@ namespace MiniMini
     {
         public bool SelfTest, CheckUpdate, Exit, Yes, Version, OpenGoals, Open, Demo;
         public string TestUpdateZip, WriteIcon;
-        public int ExitAfter, AfterUpdatePid;
+        public int ExitAfter, AfterUpdatePid, PenTest;
         public List<string> Goal;
 
         public static Options Parse(string[] args)
@@ -42,6 +42,7 @@ namespace MiniMini
                 else if (a == "--exit-after" && next != null) { int.TryParse(next, out o.ExitAfter); i++; }
                 else if (a == "--after-update" && next != null) { int.TryParse(next, out o.AfterUpdatePid); i++; }
                 else if (a == "--test-update" && next != null) { o.TestUpdateZip = next; i++; }
+                else if (a == "--pentest") { o.PenTest = 120; int s; if (next != null && int.TryParse(next, out s)) { o.PenTest = s; i++; } }
                 else if (a == "--goal") { o.Goal = new List<string>(); while (i + 1 < args.Length && !args[i + 1].StartsWith("--")) o.Goal.Add(args[++i]); }
             }
             return o;
@@ -88,6 +89,8 @@ namespace MiniMini
         }
 
         [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
+        [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
@@ -97,9 +100,19 @@ namespace MiniMini
         {
             try
             {
-                if (!Console.IsOutputRedirected) AttachConsole(-1);
-                var w = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true };
-                Console.SetOut(w);
+                // 창 프로그램은 표준 출력 핸들이 비어 있고, 이때 Console.IsOutputRedirected가 참으로 나와 콘솔에 붙지 않던 문제가 있었습니다.
+                // 그래서 핸들을 직접 보고, 비어 있으면 부른 콘솔에 붙은 뒤 CONOUT$를 열어 씁니다.
+                Stream s;
+                IntPtr std = GetStdHandle(-11);   // STD_OUTPUT_HANDLE
+                if (std != IntPtr.Zero && std != new IntPtr(-1)) s = Console.OpenStandardOutput();
+                else
+                {
+                    if (!AttachConsole(-1)) return;
+                    IntPtr h = CreateFile("CONOUT$", 0x40000000 | 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);   // 읽기·쓰기, 공유, OPEN_EXISTING
+                    if (h == new IntPtr(-1)) return;
+                    s = new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(h, true), FileAccess.Write);
+                }
+                Console.SetOut(new StreamWriter(s, new System.Text.UTF8Encoding(false)) { AutoFlush = true });
             }
             catch { }
         }
@@ -112,6 +125,7 @@ namespace MiniMini
             var opt = Options.Parse(args);
 
             if (opt.SelfTest) { ConsoleOut(); return Tests.Run(); }
+            if (opt.PenTest > 0) { ConsoleOut(); return PenTest.Run(opt.PenTest); }
             if (opt.Version) { ConsoleOut(); Console.WriteLine(App.CurrentVersion); return 0; }
             if (opt.CheckUpdate) { ConsoleOut(); return CheckUpdateCli(); }
             if (opt.Goal != null) { ConsoleOut(); return GoalCli(opt.Goal); }

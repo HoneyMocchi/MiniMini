@@ -58,6 +58,7 @@ namespace MiniMini
                 GoalTests(Path.Combine(dir, "goal.jsonl"));
                 UpdateTests(dir);
                 MeterTests();
+                Check("화면 스타일: 모르는 값 · 빈 값은 다크, 아는 값은 그대로", new Settings { Theme = "rainbow" }.ThemeOrDefault == "dark" && new Settings().ThemeOrDefault == "dark" && new Settings { Theme = "pink" }.ThemeOrDefault == "pink" && !Json.Write(new Settings()).Contains("ThemeOrDefault"));
                 HistoryTests(Path.Combine(dir, "history.txt"));
                 ExternalWriterTests(Path.Combine(dir, "shared.jsonl"));
                 ServerTests();
@@ -205,6 +206,23 @@ namespace MiniMini
             return sum;
         }
 
+        // 0초에 획 하나를 긋고, 그 뒤 120초 동안 매초 reports(t)건의 와콤 전용 보고만 5ms 간격으로 흘려 넣어 인정된 초를 셉니다.
+        static int DriveVendor(Func<int, int> reports)
+        {
+            const long start = 28900000L * 60;
+            var m = new Meter();
+            m.Pen(0, PenKind.Digitizer, 1);
+            m.Pen(100, PenKind.Digitizer, 0);
+            int sum = 0;
+            for (int t = 0; t < 120; t++)
+            {
+                for (int i = 0; i < reports(t); i++) m.Pen(t * 1000L + 200 + i * 4, PenKind.Wacom, -1);
+                m.Second(start + t, t * 1000L + 999, true);
+                if (m.Counting) sum++;
+            }
+            return sum;
+        }
+
         static void MeterTests()
         {
             var beats = new List<Beat>();
@@ -232,6 +250,13 @@ namespace MiniMini
             var b2 = m.Second(28900000L * 60, 2100, true);
             var t2 = m.Flush();
             Check("측정: 여러 길로 들어온 같은 획은 한 번", t2 != null && t2.Strokes == 2 && b2 == null);
+            Check("측정: 펜을 내려놓은 뒤 와콤 상태 보고(2초에 1건)는 손 움직임이 아님", DriveVendor(t => t % 2 == 0 ? 1 : 0) <= 46);
+            Check("측정: 와콤 전용 보고가 몰려 오면 손 움직임", DriveVendor(t => 200) >= 119);
+            var v = new Meter();
+            v.Pen(0, PenKind.Wacom, -1); v.Pen(30, PenKind.Wacom, -1);
+            bool two = v.LastPenMs < 0;
+            v.Pen(60, PenKind.Wacom, -1);
+            Check("측정: 와콤 전용 보고는 이어서 3건째부터", two && v.LastPenMs == 60 && v.LastKind == PenKind.Wacom);
         }
 
         static void HistoryTests(string file)

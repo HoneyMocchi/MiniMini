@@ -21,9 +21,13 @@ namespace MiniMini
     sealed class Meter
     {
         const int StrokeDebounceMs = 80;   // 같은 획이 여러 길로 들어와도 한 번만 셉니다
+        // 와콤 전용 보고는 펜이 멀리 있어도 2초에 1건쯤 상태 보고가 옵니다(인튜어스 프로 실측). 펜을 쓰는 동안은 초당 200건쯤이라
+        // 50ms 안쪽 간격으로 3건 넘게 이어질 때만 펜 입력으로 봅니다. 이걸 빼면 펜을 내려놓아도 "손이 움직임"이 끝나지 않습니다.
+        const int VendorBurstGapMs = 50, VendorBurstMin = 3;
 
         readonly Tracker tracker = new Tracker();
-        long lastPen = -1, lastStroke = -1, lastUp = -1, lastHistory = -1;
+        long lastPen = -1, lastStroke = -1, lastUp = -1, lastHistory = -1, lastVendor = -1;
+        int vendorBurst;
         int pendingStrokes, pendingLines;
         bool tipDown;
 
@@ -38,6 +42,12 @@ namespace MiniMini
         // down: 1 = 펜촉이 닿음, 0 = 뗌, -1 = 모름(움직임만)
         public void Pen(long nowMs, string kind, int down)
         {
+            if (kind == PenKind.Wacom)
+            {
+                vendorBurst = lastVendor >= 0 && nowMs - lastVendor <= VendorBurstGapMs ? vendorBurst + 1 : 1;
+                lastVendor = nowMs;
+                if (vendorBurst < VendorBurstMin) return;
+            }
             lastPen = nowMs;
             LastKind = kind;
             if (down == 1 && !tipDown)
@@ -231,6 +241,7 @@ namespace MiniMini
         [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterRawInputDevices([In] RAWINPUTDEVICE[] devs, uint n, uint size);
         [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr raw, uint cmd, IntPtr data, ref uint size, uint headerSize);
         [DllImport("hid.dll")] static extern int HidP_GetUsages(int type, ushort page, ushort link, [Out] ushort[] usages, ref uint len, IntPtr preparsed, IntPtr report, uint reportLen);
+        [DllImport("hid.dll")] static extern int HidP_GetUsageValue(int type, ushort page, ushort link, ushort usage, out uint value, IntPtr preparsed, IntPtr report, uint reportLen);
 
         sealed class Dev
         {
@@ -249,6 +260,10 @@ namespace MiniMini
         IntPtr buf = Marshal.AllocHGlobal(4096);
         int bufSize = 4096;
         bool active, devicesChanged = true;
+        int maxPressure;   // 디지타이저 길의 필압(Tip Pressure) 최댓값. 판단에는 쓰지 않고 진단(--pentest)에서 읽습니다.
+
+        // 지난번에 읽은 뒤로 가장 센 필압을 돌려주고 0으로 되돌립니다.
+        public int TakeMaxPressure() { return System.Threading.Interlocked.Exchange(ref maxPressure, 0); }
 
         public Sensor(Action<string, int> onPen)
         {
@@ -365,9 +380,17 @@ namespace MiniMini
             if (m.Msg == WM_INPUT && active) { try { OnInput(m.LParam); } catch { } }
             else if (m.Msg == WM_INPUT_DEVICE_CHANGE)
             {
-                devicesChanged = true;
-                if (m.WParam.ToInt32() == 2) devs.Remove(m.LParam);   // 뺀 장치(핸들은 다시 쓰일 수 있음)
-                if (active) { active = false; SetActive(true); }
+                // RIDEV_DEVNOTIFY로 등록하면 이미 꽂혀 있는 장치마다 "도착" 알림이 옵니다. 여기서 바로 다시 등록하면
+                // 그 등록이 또 도착 알림을 불러 끝없이 돌고(타이머가 멈춰 측정이 서 버림), 그래서 처음 보는 장치일 때만
+                // 표시해 두고 다음 SetActive(true)에서 다시 등록합니다.
+                int what = m.WParam.ToInt32();
+                if (what == 1 && !devs.ContainsKey(m.LParam)) { Lookup(m.LParam); devicesChanged = true; }
+                else if (what == 2)   // 뺀 장치(핸들은 다시 쓰일 수 있음)
+                {
+                    Dev d;
+                    if (devs.TryGetValue(m.LParam, out d) && d.Preparsed != IntPtr.Zero) Marshal.FreeHGlobal(d.Preparsed);
+                    devs.Remove(m.LParam);
+                }
             }
             base.WndProc(ref m);
         }
@@ -405,6 +428,8 @@ namespace MiniMini
                 {
                     down = 0;
                     for (int i = 0; i < n; i++) if (usages[i] == 0x42 || usages[i] == 0x45) down = 1;   // 펜촉, 지우개
+                    uint p;
+                    if (HidP_GetUsageValue(0, 0x0D, 0, 0x30, out p, d.Preparsed, rep, (uint)len) == HIDP_OK && (int)p > maxPressure) maxPressure = (int)p;
                 }
             }
             onPen(PenKind.Digitizer, down);

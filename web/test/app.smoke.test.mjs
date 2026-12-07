@@ -49,7 +49,7 @@ function boot(extra) {
 test('화면 다섯 개가 예시 기록으로 그려짐', async () => {
   const ctx = boot();
   await new Promise(r => setTimeout(r, 0));   // load()가 끝나기를 기다립니다
-  const views = { today: ['ring', '이번 주', '최근 업적', '점'], records: ['<svg', '날마다', '<table'], stats: ['최고 기록', '최근 12주', 'barmark'], badges: ['업적', 'class="b'], settings: ['목표', '측정', '작업 내역 로그', '내일부터 적용', 'GitHub 저장소', '데이터 폴더 열기'] };
+  const views = { today: ['ring', '이번 주', '최근 업적', '점'], records: ['<svg', '날마다', '<table'], stats: ['최고 기록', '최근 12주', 'barmark'], badges: ['업적', 'class="b'], settings: ['목표', '측정', '작업 내역 로그', '내일부터 적용', 'GitHub 저장소', '데이터 폴더 열기', 'data-pick-theme="system"', 'data-pick-theme="pink"', '민트'] };
   for (const [v, must] of Object.entries(views)) {
     const out = vm.runInContext(`location.hash = '#${v}'; render(); document.getElementById('main').innerHTML`, ctx);
     assert.equal(typeof out, 'string', v);

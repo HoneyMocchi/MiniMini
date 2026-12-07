@@ -1,4 +1,4 @@
-# 진단 도구 빌드 스크립트입니다. Visual Studio(또는 Build Tools)의 Roslyn csc로 PenProbe.exe를 만듭니다.
+﻿# 진단 도구 빌드 스크립트입니다. Visual Studio(또는 Build Tools)의 Roslyn csc로 PenProbe.exe를 만듭니다.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 

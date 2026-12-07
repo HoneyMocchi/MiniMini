@@ -19,6 +19,7 @@ probe\  펜 입력 · 포토샵 작업 내역 진단 도구
 3. 5분 안에 캔버스가 바뀌었습니다.
 
 펜 입력은 디지타이저 · 와콤 전용 보고 · 와콤 마우스(Wintab) · Windows Ink 네 길을 모두 봅니다. 포토샵이 앞에 있을 때만 듣습니다.
+와콤 전용 보고는 펜이 멀리 있어도 2초에 1건쯤 상태 보고가 오므로, 50ms 안쪽 간격으로 3건 넘게 이어질 때만 펜 입력으로 봅니다(그릴 때는 초당 200건쯤).
 
 캔버스 변화는 포토샵 작업 내역 로그로 확인합니다. 포토샵 환경 설정에서 작업 내역 로그(History Log)를 텍스트 파일 · 간결하게(Concise)로 켜고, MiniMini 설정의 "작업 내역 로그 → 고르기"에서 그 파일을 고릅니다. 고르지 않으면 펜으로 그은 획을 캔버스 변화로 봅니다.
 
@@ -41,6 +42,9 @@ probe\  펜 입력 · 포토샵 작업 내역 진단 도구
 | 화면만 브라우저로 | `web\app.html`을 바로 엽니다(예시 기록) |
 | 화면 고치며 보기 | 환경 변수 `MINIMINI_WEB`에 `web` 폴더를 주면 exe에 넣은 것 대신 디스크에서 읽습니다 |
 | 업데이트 확인(출력만) | `pc\bin\MiniMini.exe --check-update` |
+| 펜 · 필압 시험 | `probe\pen-test.cmd` (앱의 실제 측정 코드로 `--pentest`를 띄움, 기본 120초) |
+| 펜 경로 정밀 진단 | `probe\pen-test.cmd --probe` (PenProbe: 장치 목록 · 경로별 보고 수) |
+| 와콤 Windows Ink 켜기 · 끄기 | `powershell -ExecutionPolicy Bypass -File probe\wacom-ink.ps1 off` (`on`, `restore`, 인자 없으면 상태. 와콤 서비스를 잠깐 껐다 켬) |
 
 빌드에는 Visual Studio 2022 또는 Build Tools가 필요합니다. 앱 아이콘은 `pc\src\Icons.cs`가 그리며, 고친 뒤에는 `pc\assets\MiniMini.ico`를 지우고 빌드하면 다시 만들어집니다.
 

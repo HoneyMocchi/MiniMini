@@ -57,6 +57,11 @@ namespace MiniMini
         public string ShareServer { get; set; }    // 비우면 Share.DefaultServer
         public long RemindAfterUnix { get; set; }
         public long LastCheckUnix { get; set; }
+        public string Theme { get; set; }          // 화면 스타일(비우면 dark). Themes 중 하나
+        public bool AutostartChosen { get; set; }  // 시작 시 실행을 한 번 정했는지(처음엔 켬, 그 뒤로는 사용자가 고른 대로)
+
+        public static readonly string[] Themes = { "system", "dark", "navy", "white", "pink", "mint" };
+        [ScriptIgnore] public string ThemeOrDefault { get { return Array.IndexOf(Themes, Theme) >= 0 ? Theme : "dark"; } }
 
         public static Settings Load()
         {
