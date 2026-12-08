@@ -186,7 +186,7 @@ namespace MiniMini
         // 새 버전이 정상으로 뜬 뒤, 이전 프로세스가 끝나기를 기다렸다가 .old와 받은 파일을 지웁니다.
         public static void CleanupAfter(int oldPid)
         {
-            try { Process.GetProcessById(oldPid).WaitForExit(30000); } catch { }
+            try { using (var p = Process.GetProcessById(oldPid)) p.WaitForExit(30000); } catch { }
             try { if (File.Exists(OldExePath)) File.Delete(OldExePath); } catch (Exception ex) { Log.Write("이전 exe 정리 실패: " + ex.Message); }
             try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); } catch { }
         }

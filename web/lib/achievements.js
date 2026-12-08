@@ -332,13 +332,17 @@
     return {
       earned, events, defs, points,
       level: levelOf(points.total),
-      summary: { total, strokes, drawDays, rings, streak, lastGoalWeek, firstDay, lastDay, firstYear: firstDate ? firstDate[0] : null },
+      summary: { total, strokes, drawDays, rings, streak, lastGoalWeek, firstDay, lastDay, firstYear: firstDate ? firstDate[0] : null, firstMonth: firstDate ? firstDate[0] * 12 + firstDate[1] - 1 : null },
     };
   }
 
   // 미리보기 · 아이폰 화면에서 쓰는 목록입니다. 그해의 달 · 해 배지와 주년 배지를 넣고, 얻은 배지는 실제 목표가 적힌 것으로 바꿉니다.
   // 단계 업적은 정해 둔 단계 + 얻은 단계 + 바로 다음 단계를 보여 줍니다(끝없는 단계를 미리 다 늘어놓지 않음).
-  function catalog(year, res) {
+  // 달 배지는 MiniMini가 나온 2025년 12월(MONTH_FLOOR)과 opt.fromMonth(처음 그린 달) 가운데 늦은 달부터만 넣습니다.
+  // 그 전 달은 기록을 남길 수 없었으니 얻을 수 없는 배지입니다. 달 번호는 연 * 12 + (월 - 1)입니다.
+  const MONTH_FLOOR = 2025 * 12 + 11;
+  function catalog(year, res, opt) {
+    const fromMonth = Math.max(MONTH_FLOOR, opt && opt.fromMonth != null ? opt.fromMonth : MONTH_FLOOR);
     const got = id => (res && res.defs.get(id)) || null;
     const steps = L => {
       const ns = new Set(L.fixed.keys());
@@ -350,7 +354,7 @@
     const groups = [];
     for (const [cat, title] of CATS) {
       let defs = [];
-      if (cat === 'monthly') defs = Array.from({ length: 12 }, (_, i) => { const d = monthDef(year * 12 + i); return got(d.id) || d; });
+      if (cat === 'monthly') for (let i = 0; i < 12; i++) { const mk = year * 12 + i, d = monthDef(mk); if (mk >= fromMonth || (res && res.earned.has(d.id))) defs.push(got(d.id) || d); }
       if (cat === 'year') {
         const yd = yearDef(year);
         const ns = new Set([1, 2, 3, 5, 10]);
@@ -368,5 +372,5 @@
     return groups;
   }
 
-  root.MiniMiniAchievements = { OPT, GOAL, GOAL_LIMIT, PTS, CATS, LIST, LADDER, clampGoal, levelOf, stackAt, stackOf, monthDef, yearDef, annivDef, monthGoal, yearGoal, evaluate, catalog };
+  root.MiniMiniAchievements = { MONTH_FLOOR, OPT, GOAL, GOAL_LIMIT, PTS, CATS, LIST, LADDER, clampGoal, levelOf, stackAt, stackOf, monthDef, yearDef, annivDef, monthGoal, yearGoal, evaluate, catalog };
 })(globalThis);

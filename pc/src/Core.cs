@@ -27,12 +27,24 @@ namespace MiniMini
 
     static class Log
     {
+        const long MaxBytes = 512 * 1024;   // 넘으면 minimini.old.log로 넘기고 새로 씁니다(오래된 쪽 하나만 남김)
         static readonly object gate = new object();
         public static void Write(string s)
         {
             lock (gate)
             {
-                try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + Environment.NewLine, new UTF8Encoding(false)); }
+                try
+                {
+                    string f = Paths.LogFile;
+                    var info = new FileInfo(f);
+                    if (info.Exists && info.Length > MaxBytes)
+                    {
+                        string old = Path.Combine(info.DirectoryName, "minimini.old.log");
+                        if (File.Exists(old)) File.Delete(old);
+                        File.Move(f, old);
+                    }
+                    File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + Environment.NewLine, new UTF8Encoding(false));
+                }
                 catch { }
             }
         }
@@ -90,10 +102,17 @@ namespace MiniMini
             return new Settings();
         }
 
+        // 임시 파일에 다 쓴 뒤 바꿔 끼웁니다. 쓰는 도중에 꺼져도 settings.json은 이전 내용 그대로 남습니다(공유 열쇠를 잃지 않게).
         public void Save()
         {
-            try { File.WriteAllText(Paths.Settings, Json.Write(this), new UTF8Encoding(false)); }
-            catch (Exception ex) { Log.Write("설정을 저장하지 못했습니다: " + ex.Message); }
+            string f = Paths.Settings, tmp = f + ".tmp";
+            try
+            {
+                File.WriteAllText(tmp, Json.Write(this), new UTF8Encoding(false));
+                if (File.Exists(f)) File.Replace(tmp, f, null);
+                else File.Move(tmp, f);
+            }
+            catch (Exception ex) { Log.Write("설정을 저장하지 못했습니다: " + ex.Message); try { File.Delete(tmp); } catch { } }
         }
     }
 

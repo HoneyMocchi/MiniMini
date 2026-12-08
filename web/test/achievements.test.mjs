@@ -138,6 +138,18 @@ test('업적 목록은 얻은 단계와 바로 다음 단계까지 보여 줌', 
   assert.ok(d.includes('days_250') && !d.includes('days_500'), d.join(','));
 });
 
+test('달 배지는 2025년 12월 · 처음 그린 달부터만 목록에 나옴', () => {
+  const months = (y, r, opt) => A.catalog(y, r, opt).find(g => g[0] === 'monthly')[2].filter(d => d.id.startsWith('month_')).map(d => d.id);
+  assert.deepEqual(months(2025, null), ['month_2025_12'], '2025년은 12월만');
+  assert.equal(months(2026, null).length, 12);
+  assert.deepEqual(months(2026, null, { fromMonth: 2026 * 12 + 11 }), ['month_2026_12'], '12월에 시작했으면 그해는 12월만');
+  const r = ev(days('2026-03-02', 3, '10:00', 120));
+  assert.equal(r.summary.firstMonth, 2026 * 12 + 2);
+  assert.equal(months(2026, r, { fromMonth: r.summary.firstMonth })[0], 'month_2026_03');
+  const fake = { earned: new Map([['month_2026_01', {}]]), defs: new Map() };
+  assert.ok(months(2026, fake, { fromMonth: 2026 * 12 + 5 }).includes('month_2026_01'), '얻은 달 배지는 언제나 보임');
+});
+
 test('월간 챌린지 세 번이면 챌린지 3번', () => {
   const r = evg([{ from: 0, monthly: 5 }], days('2026-03-02', 3, '10:00', 120), days('2026-04-06', 3, '10:00', 120), days('2026-05-04', 3, '10:00', 120));
   assert.ok(has(r, 'month_2026_03') && has(r, 'month_2026_05'));

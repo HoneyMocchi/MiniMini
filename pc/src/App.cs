@@ -82,6 +82,7 @@ namespace MiniMini
             GC.Collect();
 
             StartServer();
+            ThreadPool.QueueUserWorkItem(_ => Hub.TrimProfile());
 
             tray = new NotifyIcon { Icon = Icons.App(SystemInformation.SmallIconSize.Width), Text = "MiniMini " + CurrentVersion, Visible = true, ContextMenuStrip = BuildMenu() };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenHub(null); };
@@ -360,7 +361,7 @@ namespace MiniMini
                         if (what == "repo") Hub.OpenUrl(repo);
                         else if (what == "releases") Hub.OpenUrl(repo + "/releases");
                         else if (what == "issues") Hub.OpenUrl(repo + "/issues/new");
-                        else if (what == "data") Process.Start("explorer.exe", "\"" + Paths.Dir + "\"");
+                        else if (what == "data") using (Process.Start("explorer.exe", "\"" + Paths.Dir + "\"")) { }
                         else return ApiReply.Fail(404, "what");
                         return ApiReply.Ok("{}");
                     }
@@ -537,12 +538,22 @@ namespace MiniMini
                 Share.Upload(server, key, gz);
             }
             catch (Exception ex) { error = ex.Message; }
+            bool turnedOff;
             lock (shareGate)
             {
                 shareBusy = false;
-                if (key != cfg.ShareKey) return;   // 올리는 사이에 꺼졌으면 결과를 버립니다
-                shareError = error;
-                if (error == null) { shareSentLen = len; shareSentGen = gen; shareAt = Clock.NowUnix; }
+                turnedOff = key != cfg.ShareKey;
+                if (!turnedOff)
+                {
+                    shareError = error;
+                    if (error == null) { shareSentLen = len; shareSentGen = gen; shareAt = Clock.NowUnix; }
+                }
+            }
+            if (turnedOff)
+            {
+                // 올리는 사이에 공유를 껐습니다. 끌 때 보낸 삭제보다 이 업로드가 늦게 닿았을 수 있으니, 업로드가 끝난 지금 한 번 더 지웁니다.
+                try { Share.Delete(server, key); } catch (Exception ex) { Log.Write("공유를 끈 뒤 남은 사본을 지우지 못했습니다: " + ex.Message); }
+                return;
             }
             if (error != null) Log.Write("아이폰용 기록을 올리지 못했습니다: " + error);
         }
@@ -551,8 +562,10 @@ namespace MiniMini
         string SetShare(bool on)
         {
             string oldKey = null;
+            bool uploading = false;
             lock (shareGate)
             {
+                uploading = shareBusy;
                 if (on && !cfg.ShareOn)
                 {
                     if (cfg.ShareKey == null) cfg.ShareKey = Share.NewKey();
@@ -576,8 +589,9 @@ namespace MiniMini
             }
             else
             {
+                // 올리는 중이면 그 업로드가 끝난 뒤 ShareNow가 지웁니다(먼저 지우면 늦게 닿은 업로드가 사본을 되살림).
                 string server = Share.Server(cfg);
-                ThreadPool.QueueUserWorkItem(_ => { try { Share.Delete(server, oldKey); } catch (Exception ex) { Log.Write("아이폰용 사본을 지우지 못했습니다: " + ex.Message); } });
+                if (!uploading) ThreadPool.QueueUserWorkItem(_ => { try { Share.Delete(server, oldKey); } catch (Exception ex) { Log.Write("아이폰용 사본을 지우지 못했습니다: " + ex.Message); } });
                 Log.Write("기록 공유를 껐습니다");
             }
             return ShareJson();

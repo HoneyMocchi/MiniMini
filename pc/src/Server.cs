@@ -289,19 +289,51 @@ namespace MiniMini
             string edge = EdgePath();
             if (edge == null) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return; }
             string profile = Path.Combine(Paths.Dir, "window");
-            string args = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --window-size=1060,780 --no-first-run --no-default-browser-check --disable-sync --disable-features=Translate,msEdgeSidebar";
+            // 이 창은 로컬 화면 하나만 띄우므로 Edge의 부품 업데이트(쇼핑 · 지갑 · 모델 등, 프로필이 수백 MB로 불어남) · 백그라운드 통신 · 확장을 끕니다.
+            string args = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --window-size=1060,780 --no-first-run --no-default-browser-check --disable-sync"
+                + " --disable-component-update --disable-background-networking --disable-extensions --disable-default-apps --no-pings --disable-features=Translate,msEdgeSidebar";
+            if (proc != null) { try { proc.Dispose(); } catch { } }
             proc = Process.Start(new ProcessStartInfo(edge, args) { UseShellExecute = true });   // 핸들을 물려주지 않게 셸로 띄웁니다
         }
 
         public static void Close()
         {
             try { if (IsOpen) proc.CloseMainWindow(); } catch { }
+            if (proc != null) { try { proc.Dispose(); } catch { } }
             proc = null;
         }
 
         public static void OpenUrl(string url)
         {
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { Log.Write("열지 못했습니다: " + url + " — " + ex.Message); }
+            try { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } } catch (Exception ex) { Log.Write("열지 못했습니다: " + url + " — " + ex.Message); }
+        }
+
+        // 예전 버전이 띄운 창이 쌓아 둔 Edge 부품 폴더를 지웁니다(이 창에는 필요 없음). 창이 열려 있으면(lockfile을 잡고 있으면) 건드리지 않습니다.
+        static readonly string[] Bloat = { "component_crx_cache", "ProvenanceData", "ProvenanceDataTensors", "Edge Shopping", "Edge Wallet", "Edge Entity Extraction", "EdgeLanguageDetectionModel", "Speech Recognition", "OnDeviceHeadSuggestModel" };
+        public static void TrimProfile()
+        {
+            try
+            {
+                string profile = Path.Combine(Paths.Dir, "window");
+                if (!Directory.Exists(profile)) return;
+                string lockFile = Path.Combine(profile, "lockfile");
+                if (File.Exists(lockFile))
+                {
+                    try { using (new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } }
+                    catch (IOException) { return; }   // 창이 쓰는 중
+                }
+                long freed = 0;
+                foreach (var name in Bloat)
+                {
+                    string d = Path.Combine(profile, name);
+                    if (!Directory.Exists(d)) continue;
+                    long size = 0;
+                    try { foreach (var f in new DirectoryInfo(d).EnumerateFiles("*", SearchOption.AllDirectories)) size += f.Length; } catch { }
+                    try { Directory.Delete(d, true); freed += size; } catch { }
+                }
+                if (freed > 1024 * 1024) Log.Write("화면 창의 쓰지 않는 Edge 부품을 정리했습니다: " + freed / (1024 * 1024) + "MB");
+            }
+            catch (Exception ex) { Log.Write("화면 창 정리 실패: " + ex.Message); }
         }
     }
 }

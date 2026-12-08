@@ -11,8 +11,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyDescription("MiniMini — 순수 그림 시간 기록")]
 [assembly: System.Reflection.AssemblyProduct("MiniMini")]
 // 버전을 올릴 때는 아래 두 줄을 함께 바꿉니다. 릴리스 태그(vX.Y.Z)와 zip 이름은 InformationalVersion을 따릅니다.
-[assembly: System.Reflection.AssemblyFileVersion("0.3.2.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.3.2")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.3.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.3.3")]
 [assembly: System.Reflection.AssemblyVersion("0.0.0.0")]
 
 namespace MiniMini

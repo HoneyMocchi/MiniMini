@@ -288,7 +288,7 @@
   // 아이폰 링크의 k(읽기 열쇠). 홈 화면 앱은 처음 연 주소를 그대로 쓰지만, 혹시 빠져도 기억해 둔 것을 씁니다.
   const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
   if (phone && /^[a-z2-7]{32}$/.test(phoneKey) && !params.has('admin')) localStorage.setItem('minimini.k', phoneKey);   // 관리 화면에서 연 남의 기록은 기억하지 않습니다
-  const WEB_VERSION = '0.3.2';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
+  const WEB_VERSION = '0.3.3';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
   const RING = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
   const HEAT = [1, 2, 3, 4, 5].map(i => `var(--h${i})`);   // 한 색상 5단계, 실제 색은 화면 스타일마다 CSS에 있습니다
   // 화면 스타일. a = 바탕, b = 강조색, c = 글자색(고르는 칸의 미리보기에만 씁니다)
@@ -367,7 +367,17 @@
   }
   // 1분마다 다시 읽을 때 가진 판(rev)을 보내고, 바뀐 것이 없으면 다시 계산하지 않습니다(10년치 기록이면 계산이 수백 ms). 날짜가 바뀌는 것은 한 시간마다 따라잡습니다.
   let lastHour = 0;
-  async function load(force) {
+  // 새로 읽기가 겹치면(창이 보일 때 포커스 · 보임 이벤트가 같이 옴) 하나로 합칩니다. force는 끝난 뒤 한 번 더 읽습니다.
+  let loadBusy = null, loadAgain = false;
+  function load(force) {
+    if (loadBusy) { if (force) loadAgain = true; return loadBusy; }
+    loadBusy = (async () => {
+      try { await loadNow(force); while (loadAgain) { loadAgain = false; await loadNow(true); } }
+      finally { loadBusy = null; }
+    })();
+    return loadBusy;
+  }
+  async function loadNow(force) {
     if (live) {
       const hour = Math.floor(Date.now() / 3600000);
       try {
@@ -619,15 +629,17 @@
     const e = res.earned.get(def.id), on = forceOn || !!e;
     return `<button class="b${on ? '' : ' off'}" data-badge="${def.id}"><div class="tilt"><div>${B.svg(def, { earned: on, count: e ? e.n : 0, tier: e ? e.stack : 0, size, anim: motion })}</div></div><div class="n">${def.name}</div><div class="d">${def.desc}</div>${e ? `<div class="t">${mdate(e.first)}${e.n > 1 ? ` · ${e.n}번` : ''}</div>` : ''}</button>`;
   }
+  // 달 배지는 처음 그린 달(아직 없으면 이번 달)부터 보여 줍니다. 그 전 달은 얻을 길이 없습니다.
+  const catalogNow = () => A.catalog(badgeYear, res, { fromMonth: res.summary.firstMonth != null ? res.summary.firstMonth : st.month.key });
   function badges() {
-    const groups = A.catalog(badgeYear, res);
+    const groups = catalogNow();
     let got = 0, total = 0;
     for (const [, , defs] of groups) for (const d of defs) { total++; if (res.earned.has(d.id)) got++; }
     return `<h1>업적 <span class="sub">${got} / ${total}</span><button class="icon-btn${showAll ? ' on' : ''}" data-all title="모두 열어 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></h1>`
       + groups.map(([cat, title, defs]) => `<h2>${title}${cat === 'monthly' ? yearPicker(badgeYear, st.firstYear, st.year.key + 1, 'badge') : ''}</h2><div class="grid">${defs.map(d => badgeCard(d, 88, showAll)).join('')}</div>`).join('');
   }
   after.badges = () => bindBadges();
-  const defById = id => res.defs.get(id) || A.catalog(badgeYear, res).flatMap(g => g[2]).find(d => d.id === id);
+  const defById = id => res.defs.get(id) || catalogNow().flatMap(g => g[2]).find(d => d.id === id);
   function bindBadges() {
     if (!motion) return;
     document.querySelectorAll('.b:not(.off)').forEach(el => {
@@ -780,7 +792,7 @@
     document.getElementById('apply').onclick = async () => {
       if (live) state.goals = (await api('goal', draft)).goals;
       else state.goals = [...state.goals, Object.assign({ from: st.startOfDay(st.today + 1) }, draft)];
-      await load();
+      await load(true);
     };
     document.querySelectorAll('[data-hist]').forEach(b => b.onclick = async () => {
       try { state.sense = await api('history', { action: b.dataset.hist }); } catch (e) { }
@@ -885,14 +897,21 @@
     tip.style.top = (y < 8 ? ev.clientY + 18 : y) + 'px';
   });
   addEventListener('keydown', ev => { if (ev.key === 'Escape') closeBig(); });
-  addEventListener('hashchange', () => { closeBig(); render(); document.getElementById('main').scrollTop = 0; });
+  // 마지막으로 계산한 뒤 시(時)가 바뀌었으면 날짜가 넘어갔을 수 있으니 다시 읽어 계산합니다(하루는 새벽 4시에 바뀜).
+  const stale = () => (live || phone) && Math.floor(Date.now() / 3600000) !== lastHour;
+  addEventListener('hashchange', () => { closeBig(); if (stale()) load(); else render(); document.getElementById('main').scrollTop = 0; });
 
   document.querySelector('.brand .logo').innerHTML = logo(26);
   if (!document.querySelector('link[rel=icon]').href.startsWith('http')) document.querySelector('link[rel=icon]').href = 'data:image/svg+xml,' + encodeURIComponent(logo(64));
   load();
   // 열어 둔 동안 1분마다 새로 읽어서 오늘 링이 따라 차오릅니다.
+  // 창이 가려져 있거나(document.hidden) 설정 화면이면 건너뛰므로, 다시 보이거나 다른 화면으로 옮길 때 바로 새로 읽습니다.
   if (live || phone) setInterval(() => { if (!document.hidden && !big.classList.contains('on') && view() !== 'settings') load(); }, 60000);
-  if (phone) document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });   // 홈 화면 앱을 다시 열 때
+  if (live || phone) {
+    const wake = () => { if (!document.hidden && !big.classList.contains('on') && (view() !== 'settings' || stale())) load(); };
+    document.addEventListener('visibilitychange', wake);   // 홈 화면 앱 · PC 창을 다시 볼 때
+    addEventListener('focus', wake);
+  }
 </script>
 </body>
 </html>
