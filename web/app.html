@@ -34,31 +34,35 @@
     --h1: #1f3d6e; --h2: #2b569a; --h3: #3f7fe0; --h4: #6ea8ff; --h5: #a9cdff;
   }
   html[data-theme="white"] {
-    --bg: #f6f5f2; --surface: #ffffff; --raise: #ecebe7; --line: #e2e0db; --grid: #e6e4df; --axis: #c4c1ba;
-    --text: #24252a; --sand: #8a6a35; --time: #4f6b88; --mute: #6e7077; --warm: #d4633a;
-    --bar: #e07a50; --bar-now: #c75a30;
-    --side: #efeee9; --chip: #fbe3d8; --overlay: rgba(246, 245, 242, .9); --tip-bg: #2a2b30; --tip-text: #f4f2ee;
-    --on-warm: #ffffff; --warm-hot: #e37750; --switch-on: #f3c2ad;
-    --h1: #fbd5c4; --h2: #f6ab8a; --h3: #ec8559; --h4: #d4633a; --h5: #a8461f;
+    --bg: #f3f1ec; --surface: #ffffff; --raise: #e7e4dd; --line: #d9d5cc; --grid: #dedad2; --axis: #b1ada4;
+    --text: #1d1e22; --sand: #7a5a26; --time: #3f5d7d; --mute: #5d5f66; --warm: #cf5528;
+    --bar: #d9663a; --bar-now: #b84a1f;
+    --side: #ebe8e1; --chip: #f8d6c6; --overlay: rgba(243, 241, 236, .9); --tip-bg: #2a2b30; --tip-text: #f4f2ee;
+    --on-warm: #ffffff; --warm-hot: #dc6436; --switch-on: #eeaa8c;
+    --h1: #f8c9b3; --h2: #f19b74; --h3: #e4744a; --h4: #cc5526; --h5: #9c3c15;
     color-scheme: light;
   }
   html[data-theme="pink"] {
-    --bg: #fff5f8; --surface: #ffffff; --raise: #fbe4ec; --line: #f6d5e1; --grid: #f8dde7; --axis: #e3b3c5;
-    --text: #3a2530; --sand: #b0507a; --time: #8a5f7a; --mute: #8f6f7d; --warm: #e8508a;
-    --bar: #f07aa6; --bar-now: #d93f7a;
-    --side: #ffedf3; --chip: #ffd9e7; --overlay: rgba(255, 245, 248, .9); --tip-bg: #3a2530; --tip-text: #ffffff;
-    --on-warm: #ffffff; --warm-hot: #f06c9d; --switch-on: #f7b6cf;
-    --h1: #fcd3e2; --h2: #f8a8c6; --h3: #f07aa6; --h4: #e8508a; --h5: #b8306a;
+    --bg: #fdeff4; --surface: #ffffff; --raise: #f8d9e5; --line: #efc4d5; --grid: #f2cddc; --axis: #d498b0;
+    --text: #321d28; --sand: #a03f6b; --time: #7a4c69; --mute: #7d5a6a; --warm: #de3b7c;
+    --bar: #e85e96; --bar-now: #c72d6b;
+    --side: #fbe5ee; --chip: #fdc9dd; --overlay: rgba(253, 239, 244, .9); --tip-bg: #321d28; --tip-text: #ffffff;
+    --on-warm: #ffffff; --warm-hot: #e8508a; --switch-on: #f29cbf;
+    --h1: #f9c4d8; --h2: #f394b9; --h3: #e8669c; --h4: #d63d7b; --h5: #a5245a;
     color-scheme: light;
   }
   html[data-theme="mint"] {
-    --bg: #f2faf7; --surface: #ffffff; --raise: #def2ea; --line: #cfe9df; --grid: #d8eee5; --axis: #a6d3c2;
-    --text: #1f3330; --sand: #2f7f6a; --time: #4f7a8a; --mute: #63807a; --warm: #1fa588;
-    --bar: #3cbf9f; --bar-now: #178a71;
-    --side: #e8f6f0; --chip: #ccefe3; --overlay: rgba(242, 250, 247, .9); --tip-bg: #1f3330; --tip-text: #ffffff;
-    --on-warm: #ffffff; --warm-hot: #23b897; --switch-on: #a6e3d1;
-    --h1: #c9efe2; --h2: #93dcc4; --h3: #3cbf9f; --h4: #1fa588; --h5: #127560;
+    --bg: #ebf6f1; --surface: #ffffff; --raise: #d2ece1; --line: #bfe0d3; --grid: #c8e5da; --axis: #8cc4b0;
+    --text: #162b27; --sand: #236e5a; --time: #3d6878; --mute: #516e68; --warm: #149479;
+    --bar: #24ab8b; --bar-now: #0e7a62;
+    --side: #e1f2ea; --chip: #bde8d8; --overlay: rgba(235, 246, 241, .9); --tip-bg: #162b27; --tip-text: #ffffff;
+    --on-warm: #ffffff; --warm-hot: #1aa385; --switch-on: #8bd8c1;
+    --h1: #bfe9d9; --h2: #85d4ba; --h3: #3bb796; --h4: #179779; --h5: #0d6b55;
     color-scheme: light;
+  }
+  /* 밝은 바탕에서는 링 색을 한 단계 진하게 씁니다(값은 스크립트의 RING_LIGHT). */
+  html[data-theme="white"], html[data-theme="pink"], html[data-theme="mint"] {
+    --r1: #F26B43; --r2: #EBA91F; --r3: #2FBF8A; --r4: #2C9FE0; --r5: #8B6AF0; --r6: #E5509A;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
@@ -288,17 +292,19 @@
   // 아이폰 링크의 k(읽기 열쇠). 홈 화면 앱은 처음 연 주소를 그대로 쓰지만, 혹시 빠져도 기억해 둔 것을 씁니다.
   const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
   if (phone && /^[a-z2-7]{32}$/.test(phoneKey) && !params.has('admin')) localStorage.setItem('minimini.k', phoneKey);   // 관리 화면에서 연 남의 기록은 기억하지 않습니다
-  const WEB_VERSION = '0.3.3';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
-  const RING = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
+  const WEB_VERSION = '0.3.4';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
+  const RING_DARK = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
+  const RING_LIGHT = ['#F26B43', '#EBA91F', '#2FBF8A', '#2C9FE0', '#8B6AF0', '#E5509A'];   // CSS의 밝은 스타일 --r1~6과 같아야 합니다
+  const RING = RING_DARK.slice();   // 지금 스타일의 링 색. applyTheme이 바꿉니다
   const HEAT = [1, 2, 3, 4, 5].map(i => `var(--h${i})`);   // 한 색상 5단계, 실제 색은 화면 스타일마다 CSS에 있습니다
   // 화면 스타일. a = 바탕, b = 강조색, c = 글자색(고르는 칸의 미리보기에만 씁니다)
   const THEMES = [
-    ['system', '시스템', 'linear-gradient(135deg, #16171b 50%, #f6f5f2 50%)', '#ec9270', '#8a8c93'],
+    ['system', '시스템', 'linear-gradient(135deg, #16171b 50%, #f3f1ec 50%)', '#ec9270', '#8a8c93'],
     ['dark', '다크', '#16171b', '#ec9270', '#ece8e1'],
     ['navy', '네이비', '#0f1626', '#6ea8ff', '#e6ecf5'],
-    ['white', '화이트', '#f6f5f2', '#d4633a', '#24252a'],
-    ['pink', '핑크', '#fff5f8', '#e8508a', '#3a2530'],
-    ['mint', '민트', '#f2faf7', '#1fa588', '#1f3330'],
+    ['white', '화이트', '#f3f1ec', '#cf5528', '#1d1e22'],
+    ['pink', '핑크', '#fdeff4', '#de3b7c', '#321d28'],
+    ['mint', '민트', '#ebf6f1', '#149479', '#162b27'],
   ];
   const lightMq = matchMedia('(prefers-color-scheme: light)');
   let themeChoice = 'dark';
@@ -310,12 +316,13 @@
     try { localStorage.setItem('minimini.theme', choice); } catch (e) { }
     const t = choice === 'system' ? (lightMq.matches ? 'white' : 'dark') : choice;
     document.documentElement.setAttribute('data-theme', t);
-    const bg = { dark: '#16171b', navy: '#0f1626', white: '#f6f5f2', pink: '#fff5f8', mint: '#f2faf7' }[t];
+    const bg = { dark: '#16171b', navy: '#0f1626', white: '#f3f1ec', pink: '#fdeff4', mint: '#ebf6f1' }[t];
+    RING.splice(0, RING.length, ...(t === 'dark' || t === 'navy' ? RING_DARK : RING_LIGHT));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', bg);
   }
   applyTheme(themeChoice);
-  if (lightMq.addEventListener) lightMq.addEventListener('change', () => { if (themeChoice === 'system') applyTheme('system'); });
+  if (lightMq.addEventListener) lightMq.addEventListener('change', () => { if (themeChoice === 'system') { applyTheme('system'); if (state) render(); } });
   const VIEWS = [
     ['today', '오늘', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/>'],
     ['records', '기록', '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
