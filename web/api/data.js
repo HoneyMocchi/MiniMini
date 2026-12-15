@@ -5,7 +5,8 @@
 //   읽기 열쇠(k):   sha256(key) 앞 20바이트를 base32로 쓴 32글자입니다(_key.js). 아이폰 링크(?k=)에 들어갑니다.
 // 저장 이름이 읽기 열쇠라서 링크만으로는 쓰기 열쇠를 알 수 없고, 다른 쓰기 열쇠로 올리면 다른 이름에 저장되어 남의 기록을 덮지 못합니다.
 // 올릴 때 친구에게 보여 줄 요약(_summary.js)도 함께 만들어 둡니다. 저장 위치는 _store.js에 적었습니다.
-import { gunzipSync } from 'node:zlib';
+import { byPhone, ingest, forget, saveDevice } from './account.js';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { store, paths, READ, writerK, writeJson, remove, friendsOf, setFriends, json } from './_store.js';
 import { summarize } from './_summary.js';
 
@@ -19,13 +20,17 @@ export async function GET(request) {
   if (!READ.test(k)) return text(400, 'k');
   const inm = request.headers.get('if-none-match') || undefined;
   const r = await store.get(paths.data(k), { access: 'private', useCache: false, ifNoneMatch: inm });
-  if (!r) return text(404, 'none');
+  if (!r) {
+    const g = await byPhone(k);
+    if (!g) return text(404, 'none');
+    return new Response(gzipSync(JSON.stringify(g.data)), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+  }
   const headers = { 'Cache-Control': 'private, no-cache', ETag: r.blob.etag };
   if (r.statusCode === 304) return new Response(null, { status: 304, headers });
   return new Response(r.stream, { headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, headers) });
 }
 
-// 쓰기: gzip인지, 풀면 MiniMini 기록 모양인지 확인한 뒤 덮어쓰고, 친구용 요약을 새로 만듭니다.
+// 쓰기: gzip인지, 풀면 MiniMini 기록 모양인지 확인한 뒤 이전 분 기록과 합치고, 친구용 요약을 새로 만듭니다.
 export async function PUT(request) {
   const k = writerK(request);
   if (!k) return text(401, 'key');
@@ -35,9 +40,15 @@ export async function PUT(request) {
   let data;
   try { data = JSON.parse(gunzipSync(body, { maxOutputLength: 32 * 1024 * 1024 }).toString('utf8')); } catch { return text(400, 'json'); }
   if (!data || data.v !== 1 || !Array.isArray(data.beats) || !Array.isArray(data.goals)) return text(400, 'shape');
-  await store.put(paths.data(k), body, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/gzip' });
+  try { data = await saveDevice(k, data); }
+  catch (e) {
+    if (e.message === 'capacity') return text(413, 'capacity');
+    if (e.message === 'beat') return text(400, 'beat');
+    throw e;
+  }
   try { await writeJson(paths.sum(k), summarize(data)); }
   catch (e) { console.error('요약 실패', e); }   // 요약이 안 돼도 본인 기록 사본은 남깁니다
+  await ingest(k, data);
   return json(200, { k });
 }
 
@@ -45,6 +56,7 @@ export async function PUT(request) {
 export async function DELETE(request) {
   const k = writerK(request);
   if (!k) return text(401, 'key');
+  await forget(k);
   for (const other of await friendsOf(k)) await setFriends(other, (await friendsOf(other)).filter(x => x !== k));
   await remove(paths.data(k), paths.sum(k), paths.friends(k));
   return text(200, 'ok');

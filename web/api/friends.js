@@ -4,6 +4,7 @@
 //   POST { action: 'accept', code }                   → { friend }      서로 친구가 됩니다
 //   POST { action: 'remove', fid }                    → { ok }          양쪽에서 지웁니다
 // POST는 PC(쓰기 열쇠)만 할 수 있습니다. 친구의 읽기 열쇠는 밖으로 내보내지 않고 fid로만 가리킵니다.
+import { account, byPhone } from './account.js';
 import { randomInt } from 'node:crypto';
 import { paths, READ, writerK, fid, readJson, writeJson, remove, friendsOf, setFriends, json, fail } from './_store.js';
 
@@ -13,13 +14,17 @@ const CODE = /^[A-HJKMNP-Z2-9]{8}$/;
 const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 async function card(k) {
-  const s = await readJson(paths.sum(k));
+  const g = await account(k);
+  if (g && g.owner !== k) return null;
+  const s = g?.summary || await readJson(paths.sum(k));
   return s ? Object.assign({ fid: fid(k) }, s) : null;
 }
 
 export async function GET(request) {
   const q = new URL(request.url).searchParams.get('k') || '';
-  const k = writerK(request) || (READ.test(q) ? q : null);
+  const writer = writerK(request);
+  const g = writer ? await account(writer) : READ.test(q) ? await byPhone(q) : null;
+  const k = g?.owner || writer || (READ.test(q) ? q : null);
   if (!k) return fail(401, 'key');
   const me = await card(k);
   if (!me) return json(200, { on: false, friends: [] });
@@ -29,7 +34,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const k = writerK(request);
+  const writer = writerK(request);
+  const k = writer && ((await account(writer))?.owner || writer);
   if (!k) return fail(401, 'key');
   let req;
   try { req = await request.json(); } catch { return fail(400, 'json'); }

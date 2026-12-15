@@ -14,7 +14,7 @@ namespace MiniMini
     sealed class ReleaseInfo
     {
         public Version Version;
-        public string VersionText, ZipName, ZipUrl, ShaUrl, Notes;
+        public string VersionText, ZipName, ZipUrl, ShaUrl;
     }
 
     // GitHub 릴리스에서 새 버전을 받아 지금 exe를 교체합니다(Ongi와 같은 방식).
@@ -61,7 +61,7 @@ namespace MiniMini
             var r = Json.Parse(json);
             var v = ParseVersion(Json.Str(r, "tag_name"));
             if (v == null) return null;
-            var info = new ReleaseInfo { Version = v, VersionText = Format(v), Notes = Json.Str(r, "body") ?? "" };
+            var info = new ReleaseInfo { Version = v, VersionText = Format(v) };
             info.ZipName = "MiniMini-" + info.VersionText + ".zip";
             object assets;
             if (r.TryGetValue("assets", out assets) && assets is System.Collections.IEnumerable)
@@ -189,25 +189,6 @@ namespace MiniMini
             try { using (var p = Process.GetProcessById(oldPid)) p.WaitForExit(30000); } catch { }
             try { if (File.Exists(OldExePath)) File.Delete(OldExePath); } catch (Exception ex) { Log.Write("이전 exe 정리 실패: " + ex.Message); }
             try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); } catch { }
-        }
-
-        // 릴리스 설명(마크다운)을 창에 넣을 평문으로 줄입니다.
-        public static string PlainNotes(string md, int max)
-        {
-            var lines = new List<string>();
-            foreach (var raw in (md ?? "").Replace("\r", "").Split('\n'))
-            {
-                string l = raw.Trim();
-                if (l.Length == 0 || l.StartsWith("<!--") || l.StartsWith("**Full Changelog**")) continue;
-                l = Regex.Replace(l, @"^#+\s*", "");
-                l = Regex.Replace(l, @"^[-*]\s+", "· ");
-                l = Regex.Replace(l, @"\*\*(.+?)\*\*|`(.+?)`", "$1$2");
-                l = Regex.Replace(l, @"\[(.+?)\]\(.+?\)", "$1");
-                l = Regex.Replace(l, @"\s+by @\S+ in https?://\S+$", "");
-                lines.Add(l);
-            }
-            string s = string.Join("\n", lines);
-            return s.Length > max ? s.Substring(0, max).TrimEnd() + "…" : s;
         }
     }
 }

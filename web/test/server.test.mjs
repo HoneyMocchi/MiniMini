@@ -9,8 +9,12 @@ import * as friends from '../api/friends.js';
 import * as admin from '../api/admin.js';
 
 const mem = new Map();
-store.put = async (path, body) => { mem.set(path, Buffer.from(body)); return { pathname: path }; };
-store.get = async path => mem.has(path) ? { statusCode: 200, stream: new Response(mem.get(path)).body, blob: { etag: '"x"' } } : null;
+const etag = path => createHash('sha256').update(mem.get(path)).digest('hex');
+store.put = async (path, body, options) => {
+  if (options.ifMatch && (!mem.has(path) || etag(path) !== options.ifMatch)) throw Error('412');
+  if (!options.allowOverwrite && mem.has(path)) throw Error('exists');
+  mem.set(path, Buffer.from(body)); return { pathname: path }; };
+store.get = async path => mem.has(path) ? { statusCode: 200, stream: new Response(mem.get(path)).body, blob: { etag: etag(path) } } : null;
 store.del = async paths => { for (const p of [].concat(paths)) mem.delete(p); };
 store.list = async ({ prefix }) => ({ blobs: [...mem.keys()].filter(p => p.startsWith(prefix)).map(pathname => ({ pathname })), hasMore: false });
 
@@ -79,4 +83,92 @@ test('관리자: 토큰이 맞을 때만 목록', async () => {
   const r = await (await admin.GET(req('GET', '/api/admin', { headers: { 'X-MiniMini-Admin': 'secret-token' } }))).json();
   assert.deepEqual(r.users.map(u => u.nick).sort(), ['셋', '하나b']);
   assert.ok(r.users.every(u => /^[a-z2-7]{32}$/.test(u.k)));
+});
+import { POST as accountPost } from '../api/account.js';
+import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+
+const act = (key, action, extra = {}) => accountPost(req('POST', '/api/account', { key, body: { action, ...extra } }));
+const unpack = async response => JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())));
+const sync = async key => unpack(await act(key, 'sync'));
+const readPhone = k => data.GET(req('GET', '/api/data?k=' + k));
+
+test('여러 PC: 원본 보존, 한 번만 연결, 동시 업로드, QR 격리, 해제', async () => {
+  mem.clear();
+  const left = [[now-5, 15, 3], [now-3, 40, 1]], right = [[now-4, 60, 9], [now-3, 20, 7]];
+  await upload(KA, '기준', left);
+  await upload(KB, '둘', right);
+  await upload(KC, '셋', []);
+  assert.equal((await act(readKey(KA), 'invite')).status, 409);
+  const { code } = await (await act(KA, 'invite', { name: '집' })).json();
+  assert.equal((await act(KB, 'join', { code, name: '회사' })).status, 200);
+  assert.equal((await act(KC, 'join', { code })).status, 409);
+  const a = await sync(KA), b = await sync(KB);
+  assert.deepEqual(a.data, b.data);
+  assert.equal(b.devices.find(d => d.here).name, '회사');
+  assert.deepEqual(b.data.beats, [left[0], right[0], [now-3,40,7]]);
+  assert.deepEqual((await unpack(await readPhone(readKey(KA)))).beats, left);
+  assert.deepEqual((await unpack(await readPhone(readKey(KB)))).beats, right);
+  assert.deepEqual(await unpack(await readPhone(a.qr)), a.data);
+  assert.equal((await act(KB, 'invite')).status, 403);
+  await Promise.all([upload(KA, '기준', [...left, [now-2, 35, 1]]), upload(KB, '둘', [...right, [now-1, 40, 2]])]);
+  await upload(KB, '둘', right);
+  assert.equal((await sync(KA)).data.beats.length, 5);
+  await act(KB, 'nick', { nick: '우리' });
+  await act(KA, 'goal', { daily: 180, weekly: 4 });
+  assert.equal((await sync(KB)).data.goals.at(-1).daily, 180);
+  const invite = await (await friends.POST(req('POST', '/api/friends', { key: KB, body: { action: 'invite' } }))).json();
+  await friends.POST(req('POST', '/api/friends', { key: KC, body: { action: 'accept', code: invite.code } }));
+  const cards = await (await friends.GET(req('GET', '/api/friends', { key: KC }))).json();
+  assert.equal(cards.friends[0].nick, '우리');
+  assert.equal(cards.friends[0].total, 190);
+  assert.ok(!JSON.stringify(cards).includes(a.qr));
+  assert.equal((await act(KA, 'detach', { id: b.devices.find(d => d.here).id })).status, 200);
+  assert.equal((await readPhone(a.qr)).status, 404);
+  assert.equal((await (await act(KB, 'sync')).json()).linked, false);
+  await upload(KB, '둘', [[now, 60, 0]]);
+  assert.equal((await sync(KA)).data.beats.length, 5);
+  await data.DELETE(req('DELETE', '/api/data', { key: KA }));
+  assert.equal((await readPhone(readKey(KB))).status, 200);
+});
+
+test('다른 두 PC가 같은 코드를 동시에 써도 하나만 연결', async () => {
+  mem.clear();
+  for (const key of [KA,KB,KC]) await upload(key, '기기', [[now, 30, 1]]);
+  const { code } = await (await act(KA, 'invite')).json();
+  const rs = await Promise.all([KB, KC].map(k => act(k, 'join', { code })));
+  assert.deepEqual(rs.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await sync(KA)).devices.length, 2);
+  assert.equal((await sync(KA)).data.beats.length, 1);
+});
+
+test('오래된 사본, 잘못된 사본, 동시 재전송으로 기존 분을 잃지 않음', async () => {
+  mem.clear();
+  await upload(KA, '집', [[now-5, 42, 5]]);
+  await Promise.all([upload(KA, '집', [[now-4, 24, 2]]), upload(KA, '집', [[now-3, 25, 3]])]);
+  await upload(KA, '집', []);
+  assert.equal((await upload(KA, '집', [[now, 61, 0]])).status, 400);
+  const d = await unpack(await readPhone(readKey(KA)));
+  assert.deepEqual(d.beats, [[now-5,42,5],[now-4,24,2],[now-3,25,3]]);
+  await act(KA, 'invite');
+  assert.deepEqual((await sync(KA)).data.beats, d.beats);
+});
+
+test('코드 재발급과 만료, 준비 취소는 기기 원본을 삭제하지 않음', async () => {
+  mem.clear();
+  await upload(KA, '집', [[now, 11, 3]]);
+  await upload(KB, '회사', [[now, 22, 1]]);
+  const first = await (await act(KA, 'invite')).json();
+  const second = await (await act(KA, 'invite')).json();
+  assert.equal((await act(KB, 'join', first)).status, 409);
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 601000;
+    assert.equal((await act(KB, 'join', second)).status, 409);
+  } finally { Date.now = realNow; }
+  const { qr } = await sync(KA);
+  assert.equal((await act(KA, 'cancel')).status, 200);
+  assert.equal((await readPhone(qr)).status, 404);
+  assert.deepEqual((await unpack(await readPhone(readKey(KA)))).beats, [[now,11,3]]);
+  assert.deepEqual((await unpack(await readPhone(readKey(KB)))).beats, [[now,22,1]]);
 });

@@ -38,7 +38,7 @@
     --text: #1d1e22; --sand: #7a5a26; --time: #3f5d7d; --mute: #5d5f66; --warm: #cf5528;
     --bar: #d9663a; --bar-now: #b84a1f;
     --side: #ebe8e1; --chip: #f8d6c6; --overlay: rgba(243, 241, 236, .9); --tip-bg: #2a2b30; --tip-text: #f4f2ee;
-    --on-warm: #ffffff; --warm-hot: #dc6436; --switch-on: #eeaa8c;
+    --ring-label: #a53918; --on-warm: #130804; --warm-hot: #dc6436; --switch-on: #eeaa8c;
     --h1: #f8c9b3; --h2: #f19b74; --h3: #e4744a; --h4: #cc5526; --h5: #9c3c15;
     color-scheme: light;
   }
@@ -47,7 +47,7 @@
     --text: #321d28; --sand: #a03f6b; --time: #7a4c69; --mute: #7d5a6a; --warm: #de3b7c;
     --bar: #e85e96; --bar-now: #c72d6b;
     --side: #fbe5ee; --chip: #fdc9dd; --overlay: rgba(253, 239, 244, .9); --tip-bg: #321d28; --tip-text: #ffffff;
-    --on-warm: #ffffff; --warm-hot: #e8508a; --switch-on: #f29cbf;
+    --ring-label: #a62a5d; --on-warm: #130804; --warm-hot: #e8508a; --switch-on: #f29cbf;
     --h1: #f9c4d8; --h2: #f394b9; --h3: #e8669c; --h4: #d63d7b; --h5: #a5245a;
     color-scheme: light;
   }
@@ -56,7 +56,7 @@
     --text: #162b27; --sand: #236e5a; --time: #3d6878; --mute: #516e68; --warm: #149479;
     --bar: #24ab8b; --bar-now: #0e7a62;
     --side: #e1f2ea; --chip: #bde8d8; --overlay: rgba(235, 246, 241, .9); --tip-bg: #162b27; --tip-text: #ffffff;
-    --on-warm: #ffffff; --warm-hot: #1aa385; --switch-on: #8bd8c1;
+    --ring-label: #0b6954; --on-warm: #130804; --warm-hot: #1aa385; --switch-on: #8bd8c1;
     --h1: #bfe9d9; --h2: #85d4ba; --h3: #3bb796; --h4: #179779; --h5: #0d6b55;
     color-scheme: light;
   }
@@ -118,7 +118,7 @@
   .ringtxt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .ringtxt b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
   .ringtxt span { color: var(--mute); font-size: 13px; }
-  .ringtxt em { font-style: normal; color: var(--warm); font-weight: 700; font-size: 12px; margin-top: 2px; }
+  .ringtxt em { font-style: normal; color: var(--ring-label, var(--warm)); font-weight: 700; font-size: 12px; margin-top: 2px; }
   .cards { display: grid; gap: 10px; width: 100%; }
   .stat .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .stat .val { font-weight: 700; font-size: 15px; }
@@ -229,6 +229,16 @@
   @keyframes live { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, .55); } 100% { box-shadow: 0 0 0 9px rgba(110, 231, 183, 0); } }
   /* 친구 */
   .friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .fr { position: relative; }
+  .fr-open { margin-left: auto; flex: none; color: var(--text); }
+  .fr-open::after { content: ""; position: absolute; inset: 0; }
+  .fr-award { position: relative; display: grid; place-items: center; padding: 2px; border: none; background: transparent; cursor: pointer; }
+  #friend-info { width: min(390px, 92vw); max-height: 85vh; color: var(--text); overflow-wrap: anywhere; }
+  #friend-info::backdrop { background: #0008; }
+  #friend-info article { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  #friend-info article > div:first-child { flex: none; }
+  #friend-info p { margin: 6px 0; }
+  #friend-info button { width: 100%; min-height: 44px; }
   .fr { display: flex; flex-direction: column; gap: 12px; }
   .fr-top { display: flex; align-items: center; gap: 14px; }
   .fr-top .rg { position: relative; width: 58px; height: 58px; flex: none; }
@@ -275,6 +285,7 @@
   <div class="foot"><span class="demo" hidden>예시 기록</span><span class="ver"></span></div>
 </aside>
 <main id="main"></main>
+<dialog id="friend-info" class="card" aria-labelledby="friend-title"></dialog>
 <div id="big"><div class="stage"><div class="coin"><div class="face front"></div><div class="face back"></div></div></div><div class="n"></div><div class="d"></div><div class="t"></div><div class="p"></div></div>
 <div id="tip"></div>
 <script src="lib/achievements.js"></script>
@@ -292,7 +303,7 @@
   // 아이폰 링크의 k(읽기 열쇠). 홈 화면 앱은 처음 연 주소를 그대로 쓰지만, 혹시 빠져도 기억해 둔 것을 씁니다.
   const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
   if (phone && /^[a-z2-7]{32}$/.test(phoneKey) && !params.has('admin')) localStorage.setItem('minimini.k', phoneKey);   // 관리 화면에서 연 남의 기록은 기억하지 않습니다
-  const WEB_VERSION = '0.3.4';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
+  const WEB_VERSION = '0.4.0';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
   const RING_DARK = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
   const RING_LIGHT = ['#F26B43', '#EBA91F', '#2FBF8A', '#2C9FE0', '#8B6AF0', '#E5509A'];   // CSS의 밝은 스타일 --r1~6과 같아야 합니다
   const RING = RING_DARK.slice();   // 지금 스타일의 링 색. applyTheme이 바꿉니다
@@ -342,7 +353,7 @@
   const hrs = sec => { const h = sec / 3600; return (h >= 100 ? Math.round(h) : Math.round(h * 10) / 10).toLocaleString('ko-KR') + '시간'; };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const dstr = (di, wd = true) => { const d = st.dateOf(di); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.` + (wd ? ` (${WD[d.getUTCDay()]})` : ''); };
-  const mdate = m => { const d = new Date((m + state.tzMin) * 60000); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; };
+  const mdate = m => { const d = new Date((m + (group?.data.tzMin ?? state.tzMin)) * 60000); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; };
   const goalText = (k, v) => k === 'daily' ? (v < 60 ? v + '분' : v % 60 ? `${Math.floor(v / 60)}시간 ${v % 60}분` : v / 60 + '시간') : k === 'weekly' ? v + '일' : v === 0 ? '자동' : v.toLocaleString('ko-KR') + '시간';
   function colorAt(t) {
     t = ((t % 1) + 1) % 1;
@@ -375,6 +386,8 @@
   // 1분마다 다시 읽을 때 가진 판(rev)을 보내고, 바뀐 것이 없으면 다시 계산하지 않습니다(10년치 기록이면 계산이 수백 ms). 날짜가 바뀌는 것은 한 시간마다 따라잡습니다.
   let lastHour = 0;
   // 새로 읽기가 겹치면(창이 보일 때 포커스 · 보임 이벤트가 같이 옴) 하나로 합칩니다. force는 끝난 뒤 한 번 더 읽습니다.
+  let group = null, syncAt = 0, syncError = false, deviceCode = '', deviceNote = '', deviceBusy = false;
+  const phoneLink = () => group ? state.share.link.split('?')[0] + '?k=' + group.qr : state.share.link;
   let loadBusy = null, loadAgain = false;
   function load(force) {
     if (loadBusy) { if (force) loadAgain = true; return loadBusy; }
@@ -389,15 +402,27 @@
       const hour = Math.floor(Date.now() / 3600000);
       try {
         const r = await api('state' + (state && state.rev && !force ? '?rev=' + encodeURIComponent(state.rev) : ''));
-        if (r.same && hour === lastHour) return;
+        const refresh = force || Date.now() - syncAt >= 60000;
+        if (r.same && hour === lastHour && !refresh) return;
         if (!r.same) state = r;
         if (state.theme && state.theme !== themeChoice) applyTheme(state.theme);
         lastHour = hour;
+        if (!state.share?.on) group = null;
+        else if (refresh && !state.demo) {
+          if (!syncAt && view() !== 'settings') calculate();
+          syncAt = Date.now();
+          try {
+            const result = await api('account', { action: 'sync', version: group?.data.at, qr: group?.qr, expires: group?.expires });
+            if (!result.same) group = result.linked ? result : null;
+            if (!group || group.expires <= nowSec()) deviceCode = '';
+            syncError = false;
+          } catch { syncError = true; }
+        }
       }
       catch (e) { document.getElementById('main').innerHTML = '<div class="off-msg">MiniMini가 꺼져 있습니다</div>'; state = null; return; }
     } else if (phone) {
       const msg = t => { document.getElementById('main').innerHTML = `<div class="off-msg">${t}</div>`; };
-      if (!/^[a-z2-7]{32}$/.test(phoneKey)) { msg('PC의 MiniMini 설정에서 아이폰 링크를 열어 주십시오'); return; }
+      if (!/^[a-z2-7]{32}$/.test(phoneKey)) { msg('PC 설정에서 아이폰 링크를 열어 주세요'); return; }
       try {
         // 같은 사본이면 서버가 304를 주고 브라우저가 가진 것을 돌려줍니다. 받은 시각(at)이 같으면 다시 계산하지 않습니다.
         const r = await fetch('api/data?k=' + phoneKey, { cache: 'no-cache' });
@@ -414,9 +439,21 @@
     } else if (!state) {
       state = { demo: true, version: '', repo: 'HoneyMocchi/MiniMini', tzMin: -new Date().getTimezoneOffset(), autostart: false, ledger: { ok: true }, goals: [] };
     }
+    calculate();
+  }
+  function calculate() {
+    let rows = state.beats;
+    if (group) {
+      const minutes = new Map(group.data.beats.map(a => [a[0], a]));
+      for (const [m, sec, strokes] of state.beats.concat(state.live ? [state.live] : [])) {
+        const prev = minutes.get(m);
+        minutes.set(m, prev ? [m, Math.max(sec, prev[1]), Math.max(strokes, prev[2])] : [m, sec, strokes]);
+      }
+      rows = [...minutes.values()].sort((a, b) => a[0] - b[0]);
+    }
     const beats = state.demo ? (state.mock || (state.mock = MiniMiniMock.beats({ endUtcMs: Date.now(), tzMin: state.tzMin })))
-      : state.beats.concat(state.live ? [state.live] : []).map(a => ({ m: a[0], s: a[1], k: a[2] }));   // live = 아직 원장에 남지 않은 이번 분
-    const opt = { tzMin: state.tzMin, goals: state.goals };
+      : (group ? rows : rows.concat(state.live ? [state.live] : [])).map(a => ({ m: a[0], s: a[1], k: a[2] }));   // live = 아직 원장에 남지 않은 이번 분
+    const opt = { tzMin: group?.data.tzMin ?? state.tzMin, goals: group?.data.goals ?? state.goals };
     res = A.evaluate(beats, opt);
     st = S.compute(beats, opt);
     if (badgeYear == null) badgeYear = recYear = st.year.key;
@@ -433,7 +470,8 @@
     if (!st) return;
     nav();
     const main = document.getElementById('main'), cur = view();
-    main.innerHTML = `<div class="page">${({ today, records, stats, badges, friends, settings })[cur]()}${phone ? `<div class="appver">MiniMini ${WEB_VERSION} · PC ${esc(state.version || '?')}</div>` : ''}</div>`;
+    const status = live && (group || syncError) ? `<div class="note">${syncError ? (group ? '동기화 실패 · 마지막 통합 기록 기준' : '동기화 실패 · 이 PC 기록만 표시') : '통합 기록 · ' + group.devices.length + '대'}</div>` : '';
+    main.innerHTML = `<div class="page">${status}${({ today, records, stats, badges, friends, settings })[cur]()}${phone ? `<div class="appver">MiniMini ${WEB_VERSION} · PC ${esc(state.version || '?')}</div>` : ''}</div>`;
     after[cur] && after[cur]();
     requestAnimationFrame(() => requestAnimationFrame(() => {
       main.querySelectorAll('.ring').forEach(r => r.classList.add('go'));
@@ -467,31 +505,51 @@
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // 요약 한 장. 그날 · 그 주가 지났으면(그 뒤로 기록이 올라오지 않음) 0으로 봅니다.
+  const info = document.getElementById('friend-info');
+  let cards = [];
   function friendCard(f, me) {
     const day = f.day && f.day.end > nowSec() ? f.day.sec : 0, goal = (f.day && f.day.goal) || 7200;
     const wk = f.week && f.week.end > nowSec() ? f.week : { sec: 0, days: 0, goal: (f.week && f.week.goal) || 5 };
     const p = day / goal;
-    const badges = (f.recent || []).filter(x => x && x.def).map(x => `<span title="${esc(x.def.name)} · ${esc(x.date || '')}">${B.svg(x.def, { earned: true, count: x.n, tier: x.stack, size: 40, anim: false })}</span>`).join('');
-    return `<div class="card fr"><div class="fr-top"><div class="rg">${miniRing(p, 58)}<b>${Math.round(p * 100)}%</b></div>`
-      + `<div><div class="fr-name">${esc(f.nick)}${me ? '<span class="fr-me">나</span>' : ''}</div><div class="sub">${me ? '이 기기' : ago(Math.max(0, nowSec() - f.at)) + ' 기록'}</div></div></div>`
+    const recent = (f.recent || []).filter(x => x && x.def);
+    const index = cards.push({ f, day, goal, wk, recent }) - 1;
+    const badges = recent.map((x, i) => `<button class="fr-award" data-award="${i}" aria-label="${esc(x.def.name)} 상세">${B.svg(x.def, { earned: true, count: x.n, tier: x.stack, size: 40, anim: false })}</button>`).join('');
+    return `<div class="card fr" data-person="${index}"><div class="fr-top"><div class="rg">${miniRing(p, 58)}<b>${Math.round(p * 100)}%</b></div>`
+      + `<div><div class="fr-name">${esc(f.nick)}${me ? '<span class="fr-me">나</span>' : ''}</div><div class="sub">${me ? '이 기기' : ago(Math.max(0, nowSec() - f.at)) + ' 기록'}</div></div><button class="btn fr-open">상세 보기</button></div>`
       + `<div class="fr-stats"><div><b>${hm(day)}</b><span>오늘 / ${hm(goal)}</span></div><div><b>${wk.days} / ${wk.goal}일</b><span title="${hrs(wk.sec)}">이번 주</span></div><div><b>${f.streak || 0}주</b><span>연속</span></div></div>`
       + `<div class="fr-badges">${badges || '<span class="sub">아직 업적이 없습니다</span>'}</div></div>`;
   }
   function myCard() {
     const curWk = Math.floor((st.today + 3) / 7), streak = res.summary.lastGoalWeek != null && res.summary.lastGoalWeek >= curWk - 1 ? res.summary.streak : 0;
     const seen = new Set(), recent = [];
-    for (let i = res.events.length - 1; i >= 0 && recent.length < 3; i--) { const e = res.events[i]; if (seen.has(e.id)) continue; seen.add(e.id); const g = res.earned.get(e.id) || {}; recent.push({ def: res.defs.get(e.id), n: g.n, stack: g.stack }); }
-    const nick = (friendsData && friendsData.me && friendsData.me.nick) || (state.share && state.share.nick) || '나';
-    return friendCard({ nick, at: nowSec(), day: { end: nowSec() + 1, sec: st.todaySec, goal: st.dailyGoal }, week: { end: nowSec() + 1, sec: st.week.sec, days: st.week.days, goal: st.week.goal }, streak, recent }, true);
+    for (let i = res.events.length - 1; i >= 0 && recent.length < 3; i--) { const e = res.events[i]; if (seen.has(e.id)) continue; seen.add(e.id); const g = res.earned.get(e.id) || {}; recent.push({ date: dstr(st.dayOf(g.first ?? e.at)), def: res.defs.get(e.id), n: g.n, stack: g.stack }); }
+    const nick = group?.data.nick || (friendsData && friendsData.me && friendsData.me.nick) || (state.share && state.share.nick) || '나';
+    return friendCard({ nick, at: nowSec(), day: { end: nowSec() + 1, sec: st.todaySec, goal: st.dailyGoal }, week: { end: nowSec() + 1, sec: st.week.sec, days: st.week.days, goal: st.week.goal }, streak, recent, total: st.total, level: res.level.level }, true);
   }
+  document.addEventListener('click', ev => {
+    const card = ev.target.closest('[data-person]');
+    if (!card) return;
+    const { f, day, goal, wk, recent } = cards[card.dataset.person];
+    const award = ev.target.closest('[data-award]');
+    const items = award ? [recent[award.dataset.award]] : recent;
+    info.innerHTML = `<h1 id="friend-title">${esc(f.nick)} · ${award ? '업적' : 'Lv. ' + f.level}</h1>
+      ${award ? '' : `<p>오늘 ${hm(day)} / ${hm(goal)}</p><p>이번 주 ${hm(wk.sec)} · ${wk.days} / ${wk.goal}일</p>
+        <p>연속 ${f.streak || 0}주 · 누적 ${hrs(f.total)}</p><h2>최근 업적</h2>`}
+      ${items.map(x => `<article><div>${B.svg(x.def, { earned: true, count: x.n, tier: x.stack, size: award ? 96 : 60, anim: motion })}</div>
+        <div><b>${esc(x.def.name)}</b><p>${esc(x.def.desc)}</p><div class="sub">최초 달성 ${esc(x.date || '날짜 미상')} · 총 ${x.n || 1}회</div></div></article>`).join('') || '<p>아직 업적이 없습니다</p>'}
+      <form method="dialog"><button class="btn">닫기</button></form>`;
+    info.showModal();
+    info.scrollTop = 0;
+  });
   function friends() {
+    cards = [];
     const d = friendsData;
     let body;
     if (!d) body = '<div class="empty">불러오는 중</div>';
-    else if (d.demo) body = '<div class="empty">예시 화면에서는 친구를 볼 수 없습니다</div>';
-    else if (d.error) body = '<div class="empty">친구 목록을 불러오지 못했습니다</div>';
-    else if (!d.on) body = phone ? '<div class="empty">PC에서 기록 공유가 꺼져 있습니다</div>' : '<div class="empty">설정에서 <b>기록 공유</b>를 켜면 친구와 서로의 기록을 볼 수 있습니다.</div><button class="btn" data-go="settings">설정 열기</button>';
-    else if (!d.friends.length) body = `<div class="empty">아직 친구가 없습니다. ${phone ? 'PC의 MiniMini 설정' : '설정 → 공유'}에서 초대 코드를 만들어 친구에게 보내 보세요.</div>`;
+    else if (d.demo) body = '<div class="empty">예시 화면 · 친구 보기 불가</div>';
+    else if (d.error) body = '<div class="empty">친구 목록 로드 실패</div>';
+    else if (!d.on) body = phone ? '<div class="empty">PC 기록 공유 꺼짐</div>' : '<div class="empty">설정에서 <b>기록 공유</b>를 켜세요.</div><button class="btn" data-go="settings">설정 열기</button>';
+    else if (!d.friends.length) body = `<div class="empty">친구 초대는 ${phone ? 'PC 설정' : '설정'} → 친구</div>`;
     else body = '';
     const list = d && d.on && d.friends ? d.friends.slice().sort((a, b) => ((b.day && b.day.end > nowSec() ? b.day.sec : 0) - (a.day && a.day.end > nowSec() ? a.day.sec : 0))) : [];
     return `<h1>친구${list.length ? ` <span class="sub">${list.length}명</span>` : ''}</h1>
@@ -537,7 +595,7 @@
         <div class="card"><div class="lbl">주간 목표 연속</div><div class="big" style="margin-top:6px">${streak}<span>주</span></div></div>
       </section>
       <h2>최근 업적</h2>
-      ${recent.length ? `<div class="recent">${recent.map(e => badgeCard(res.defs.get(e.id), 76)).join('')}</div>` : '<div class="empty">아직 얻은 업적이 없습니다</div>'}`;
+      ${recent.length ? `<div class="recent">${recent.map(e => badgeCard(res.defs.get(e.id), 76)).join('')}</div>` : '<div class="empty">아직 업적이 없습니다</div>'}`;
   }
   after.today = () => bindBadges();
 
@@ -573,7 +631,7 @@
       <div class="sub" style="margin-top:10px">${hrs(ySec)} · 그린 날 ${drawn}일</div>
       <h2>날마다</h2>
       ${list.length ? `<div class="card"><table><thead><tr><th>날짜</th><th class="r">시간</th><th class="r">가장 긴 몰입</th><th class="r">몰입 횟수</th><th class="r">점수</th><th class="r">링</th></tr></thead><tbody>${rows}</tbody></table>
-        ${list.length > recLimit ? `<div class="more"><button class="btn" data-more>더 보기</button></div>` : ''}</div>` : '<div class="empty">이해에는 기록이 없습니다</div>'}`;
+        ${list.length > recLimit ? `<div class="more"><button class="btn" data-more>더 보기</button></div>` : ''}</div>` : '<div class="empty">기록 없음</div>'}`;
   }
 
   // ── 통계 ──
@@ -732,10 +790,53 @@
   // 기록 공유: 켜면 PC가 기록 사본을 올립니다. 관리자와 본인 아이폰은 전체를, 초대 코드로 맺은 친구는 요약만 봅니다.
   // 끄면 서버의 사본 · 요약 · 친구 관계를 모두 지웁니다.
   let inviteCode = null, friendNote = '';
+  function deviceRows() {
+    const devices = group?.devices || [];
+    return `<h2>내 컴퓨터 ${devices.length ? '· ' + devices.length + '대' : ''}</h2>
+      <div class="card form">
+      <div class="note">기준 PC에서 코드 만들기 → 다른 PC에서 입력</div>
+      <details class="note"><summary>무엇이 합쳐지나요?</summary>
+        <ul><li>원본은 각 PC에 보관</li><li>같은 분은 더 긴 시간만 반영</li><li>목표·별명·친구는 기준 PC와 공유</li><li>연결 해제 시 기존 친구 목록 복원</li></ul>
+      </details>
+      ${devices.map(d => `<div class="item"><span>${esc(d.name)}${d.main ? ' · 기준' : ''}${d.here ? ' · 현재' : ''}<br><span class="note">${ago(Math.max(0, nowSec() - d.at))} 동기화</span></span>
+        ${!d.main && (group.main || d.here) ? `<button class="btn" data-device="detach" data-id="${d.id}">연결 해제</button>` : ''}</div>`).join('')}
+      ${!group ? '<div class="item"><label for="pcname">이 PC 이름</label><input class="field" id="pcname" maxlength="20" placeholder="집 PC"></div>' : ''}
+      <div class="item"><button class="btn" data-device="send">지금 동기화</button>
+        ${!group || group.main ? '<button class="btn" data-device="invite">연결 코드 만들기</button>' : ''}
+        ${group?.pending ? '<button class="btn" data-device="cancel">연결 준비 취소</button>' : ''}</div>
+      ${deviceCode ? `<p><b class="code">${esc(deviceCode)}</b> · 10분간 1회 사용</p><p class="note warn">전체 기록 접근 · 내 PC에만 입력</p>` : ''}
+      ${!group ? '<div class="item"><input id="pccode" class="field" maxlength="24" placeholder="16자리 연결 코드" aria-label="연결 코드"><button class="btn" data-device="join">기존 계정 연결</button></div>' : ''}
+      <div role="status" class="note">${syncError ? '동기화 실패' : esc(deviceNote)}</div></div>`;
+  }
+
+  document.addEventListener('click', async ev => {
+    const btn = ev.target.closest('[data-device]');
+    if (!btn || deviceBusy) return;
+    const { device: action, id } = btn.dataset;
+    if (action === 'join' && !confirm('내 계정에 전체 기록을 합칠까요?\n연결을 끊어도 합친 기록은 남습니다.')) return;
+    if (action === 'detach' && !confirm('연결을 해제할까요?\n통합 기록 유지 · 아이폰 링크 변경')) return;
+    deviceBusy = true;
+    btn.disabled = true;
+    btn.textContent = '처리 중…';
+    try {
+      const r = await api('account', { action, id, name: document.getElementById('pcname')?.value.trim(), code: document.getElementById('pccode')?.value });
+      deviceCode = r.code || '';
+      deviceNote = action === 'join' ? '통합 완료 · 아이폰 QR 재연결' : '처리했습니다.';
+      friendsData = null;
+      inviteCode = null;
+      await load(true);
+    } catch (e) {
+      deviceNote = e.message.includes('ledger') ? '기록 오류 · 연결 중단' :
+        e.message.includes('linked') ? '이미 연결된 PC입니다' :
+        e.message.includes('full') ? '최대 12대까지 연결 가능' :
+        e.message.includes('code') ? '코드 오류 또는 만료' : e.message.includes('busy') ? '전송 중 · 잠시 후 재시도' : '연결과 공유 설정을 확인하세요';
+      render();
+    } finally { deviceBusy = false; }
+  });
   function shareRows() {
-    const s = state.share || { on: false }, dis = state.demo ? 'disabled' : '';
+    const s = group ? { ...state.share, link: phoneLink(), nick: group.data.nick } : state.share || { on: false }, dis = state.demo ? 'disabled' : '';
     let out = `<label class="switch"><span>기록 공유</span><input type="checkbox" id="share" ${s.on ? 'checked' : ''} ${dis}><i></i></label>
-      <div class="note" style="margin-top:6px">켜 두면 초대한 친구가 내 요약(오늘 · 이번 주 · 연속 · 최근 업적)을 보고, 관리자는 전체 기록을 봅니다. 이름 · 메일 같은 정보는 올리지 않습니다. 끄면 서버에 올린 것과 친구 관계를 모두 지웁니다.</div>`;
+      <div class="note" style="margin-top:6px">친구는 요약만 · 관리자는 전체 기록</div>`;
     if (!s.on) return `<div class="card">${out}</div>`;
     const sent = s.error ? '<span class="note warn">보내지 못했습니다</span>' : s.at > 0 ? `<span class="note">${ago(Math.max(0, Date.now() / 1000 - s.at))} 보냄</span>` : '<span class="note">보내는 중</span>';
     out += `<div class="form" style="margin-top:10px"><div class="item"><span class="lbl">별명</span><span class="line"><input class="field" id="nick" maxlength="20" value="${esc(s.nick || '')}" placeholder="친구에게 보일 이름"><button class="btn" id="nicksave" disabled>저장</button></span></div></div>`;
@@ -746,10 +847,10 @@
       <div class="item"><span class="lbl">친구 코드 입력</span><span class="line"><input class="field" id="code" maxlength="12" placeholder="ABCD-EFGH" style="width:130px;text-transform:uppercase"><button class="btn" id="accept">추가</button></span></div>
       ${friendNote ? `<div class="item"><span class="note${friendNote.startsWith('!') ? ' warn' : ''}">${esc(friendNote.replace(/^!/, ''))}</span></div>` : ''}
       <div class="item" style="display:block"><span class="lbl">친구 ${list.length ? list.length + '명' : ''}</span>
-        <div class="flist">${!friendsData ? '<div class="item"><span class="note">불러오는 중</span></div>' : list.length ? list.map(f => `<div class="item"><span>${esc(f.nick)} <span class="note">· ${ago(Math.max(0, nowSec() - f.at))} 기록</span></span><button class="btn" data-unfriend="${esc(f.fid)}">끊기</button></div>`).join('') : '<div class="item"><span class="note">아직 없습니다. 초대 코드를 만들어 친구에게 보내 보세요(7일 동안, 한 번 쓸 수 있음).</span></div>'}</div></div></div>`;
-    const phoneHtml = s.link ? `<div class="card"><div class="lbl">아이폰에서 보기</div><div class="share" style="border-top:0;margin-top:8px;padding-top:0"><div class="qr">${MiniMiniQR.svg(s.link, 148)}</div><div class="share-txt"><span class="note">아이폰 카메라로 찍어 열고, 공유 → 홈 화면에 추가하면 앱처럼 씁니다. 이 링크로는 전체 기록이 보이니 남에게 주지 마십시오.</span>`
+        <div class="flist">${!friendsData ? '<div class="item"><span class="note">불러오는 중</span></div>' : list.length ? list.map(f => `<div class="item"><span>${esc(f.nick)} <span class="note">· ${ago(Math.max(0, nowSec() - f.at))} 기록</span></span><button class="btn" data-unfriend="${esc(f.fid)}">끊기</button></div>`).join('') : '<div class="item"><span class="note">초대 코드 · 7일간 1회 사용</span></div>'}</div></div></div>`;
+    const phoneHtml = s.link ? `<div class="card"><div class="lbl">아이폰에서 보기</div><div class="share" style="border-top:0;margin-top:8px;padding-top:0"><div class="qr">${MiniMiniQR.svg(s.link, 148)}</div><div class="share-txt"><span class="note">${group ? '통합 기록 QR · 기존 QR은 PC별 기록' : '아이폰 카메라로 스캔'}<br>전체 기록 링크 · 공유 금지</span>`
       + `<div class="line"><button class="btn" id="copylink">링크 복사</button>${sent}</div></div></div></div>` : '';
-    return `<div class="card">${out}</div><h2>친구</h2>${friendCardHtml}<h2>아이폰</h2>${phoneHtml}`;
+    return `<div class="card">${out}</div>${deviceRows()}<h2>친구</h2>${friendCardHtml}<h2>아이폰</h2>${phoneHtml}`;
   }
   const STEP ={ daily: [10, 720, 10], weekly: [1, 7, 1], monthly: [0, 300, 5], yearly: [0, 3000, 50] };
   let draft = null;
@@ -777,7 +878,7 @@
       <h2>링크</h2>
       <div class="card links"><button class="btn" data-open="repo">GitHub 저장소</button><button class="btn" data-open="releases">릴리스 노트</button><button class="btn" data-open="issues">문제 알리기</button></div>
       <h2>데이터</h2>
-      <div class="card line"><span class="grow ${ledger.ok ? '' : 'note warn'}">${ledger.ok ? '기록 사슬 정상' : `기록 ${ledger.brokenAt + 1}번째 줄부터 사슬이 맞지 않습니다`}</span><button class="btn" data-open="data" ${dis}>데이터 폴더 열기</button></div>`;
+      <div class="card line"><span class="grow ${ledger.ok ? '' : 'note warn'}">${ledger.ok ? '기록 정상' : `기록 ${ledger.brokenAt + 1}번째 줄부터 오류`}</span><button class="btn" data-open="data" ${dis}>데이터 폴더 열기</button></div>`;
   }
   after.settings = () => {
     const base = Object.assign({}, draft);
@@ -797,7 +898,10 @@
     });
     paint();
     document.getElementById('apply').onclick = async () => {
-      if (live) state.goals = (await api('goal', draft)).goals;
+      if (group) {
+        try { await api('account', { action: 'goal', ...draft }); }
+        catch { document.getElementById('goalnote').textContent = '계정 목표를 저장하지 못했습니다'; return; }
+      } else if (live) state.goals = (await api('goal', draft)).goals;
       else state.goals = [...state.goals, Object.assign({ from: st.startOfDay(st.today + 1) }, draft)];
       await load(true);
     };
@@ -806,36 +910,47 @@
       render();
     });
     document.getElementById('share').onchange = async ev => {
-      if (!ev.target.checked && !confirm('공유를 끄면 서버에 올린 기록과 친구 관계가 모두 지워집니다. 끌까요?')) { ev.target.checked = true; return; }
+      if (!ev.target.checked) {
+        const warning = syncError ? '기준 PC라면 통합 기록과 연결이 삭제됩니다.'
+          : group?.main ? '통합 기록·친구·연결이 삭제됩니다.\n각 PC의 원본은 남습니다.'
+          : group ? '이 PC만 연결 해제됩니다.\n통합 기록은 남습니다.'
+          : '서버 기록과 친구 목록이 삭제됩니다.';
+        if (!confirm('공유를 끌까요?\n' + warning)) { ev.target.checked = true; return; }
+      }
       ev.target.disabled = true;
       try { state.share = await api('share', { on: ev.target.checked }); } catch (e) { }
+      group = null; deviceCode = ''; deviceNote = ''; syncAt = 0; syncError = false;
       inviteCode = null; friendNote = ''; friendsData = null;
+      await load(true);
       render();
       if (state.share && state.share.on) refreshFriends(true);
     };
     const copy = document.getElementById('copylink');
-    if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText(state.share.link); copy.textContent = '복사했습니다'; } catch (e) { } };
+    if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText(phoneLink()); copy.textContent = '복사 완료'; } catch (e) { } };
     if (state.share && state.share.on) {
       if (!friendsData || Date.now() - friendsAt >= 60000) refreshFriends();
       const nick = document.getElementById('nick'), save = document.getElementById('nicksave');
-      nick.oninput = () => { save.disabled = !nick.value.trim() || nick.value.trim() === (state.share.nick || ''); };
+      nick.oninput = () => { save.disabled = !nick.value.trim() || nick.value.trim() === (group?.data.nick || state.share.nick || ''); };
       const doSave = async () => {
         save.disabled = true;
-        try { state.share = await api('nick', { nick: nick.value }); friendsData = null; friendNote = '별명을 바꿨습니다. 친구에게는 다음 전송 뒤 보입니다'; }
+        try {
+          if (group) { await api('account', { action: 'nick', nick: nick.value }); await load(true); }
+          else state.share = await api('nick', { nick: nick.value });
+          friendsData = null; friendNote = '별명 변경 완료'; }
         catch (e) { friendNote = '!별명을 저장하지 못했습니다'; }
         render(); refreshFriends(true);
       };
       save.onclick = doSave;
       nick.onkeydown = ev => { if (ev.key === 'Enter' && !save.disabled) doSave(); };
       // 친구 API 실패 문구. 서버(api/friends.js)의 error 값을 사람 말로 바꿉니다.
-      const why = e => { let k = ''; try { k = JSON.parse(e.message).error; } catch (x) { } return ({ code: '코드 모양이 맞지 않습니다', self: '내 코드입니다', 'not found': '없거나 이미 쓴 코드입니다', expired: '기한(7일)이 지난 코드입니다', gone: '그 친구가 공유를 껐습니다', full: '친구는 50명까지입니다', 'share off': '먼저 기록을 한 번 보내야 합니다. 잠시 뒤 다시 해 주십시오' })[k] || '서버에 닿지 못했습니다'; };
+      const why = e => { let k = ''; try { k = JSON.parse(e.message).error; } catch (x) { } return ({ code: '코드 모양이 맞지 않습니다', self: '내 코드입니다', 'not found': '없거나 이미 쓴 코드입니다', expired: '기한(7일)이 지난 코드입니다', gone: '그 친구가 공유를 껐습니다', full: '친구는 50명까지입니다', 'share off': '먼저 기록을 동기화하세요' })[k] || '서버 연결 실패'; };
       document.getElementById('invite').onclick = async ev => {
         ev.target.disabled = true;
         try { inviteCode = (await api('friends', { action: 'invite' })).code; friendNote = ''; } catch (e) { friendNote = '!' + why(e); }
         render();
       };
       const cc = document.getElementById('copycode');
-      if (cc) cc.onclick = async () => { try { await navigator.clipboard.writeText(`MiniMini 친구 코드: ${inviteCode.slice(0, 4)}-${inviteCode.slice(4)} (설정 → 친구 → 친구 코드 입력)`); cc.textContent = '복사했습니다'; } catch (e) { } };
+      if (cc) cc.onclick = async () => { try { await navigator.clipboard.writeText(`MiniMini 친구 코드: ${inviteCode.slice(0, 4)}-${inviteCode.slice(4)}`); cc.textContent = '복사 완료'; } catch (e) { } };
       const code = document.getElementById('code'), acc = document.getElementById('accept');
       const doAccept = async () => {
         if (!code.value.trim()) return;
@@ -847,7 +962,7 @@
       code.onkeydown = ev => { if (ev.key === 'Enter') doAccept(); };
       document.querySelectorAll('[data-unfriend]').forEach(b => b.onclick = async () => {
         const f = (friendsData.friends || []).find(x => x.fid === b.dataset.unfriend);
-        if (!confirm(`${f ? f.nick : '이 친구'} 님과 친구를 끊을까요? 서로 더 이상 보이지 않습니다.`)) return;
+        if (!confirm(`${f ? f.nick : '이 친구'} 님과 친구를 끊을까요?`)) return;
         b.disabled = true;
         try { await api('friends', { action: 'remove', fid: b.dataset.unfriend }); friendNote = ''; } catch (e) { friendNote = '!' + why(e); }
         friendsData = null; render(); refreshFriends(true);
@@ -868,7 +983,7 @@
       ev.target.disabled = true; note.className = 'note grow'; note.textContent = '확인하는 중';
       try {
         const r = await api('update', {});
-        note.textContent = r.error ? '확인하지 못했습니다' : r.newer ? `${r.latest} — 업데이트 창을 띄웠습니다` : r.latest ? '최신 버전입니다' : '아직 릴리스가 없습니다';
+        note.textContent = r.error ? '확인하지 못했습니다' : r.newer ? `${r.latest} — 업데이트 가능` : r.latest ? '최신 버전' : '아직 릴리스가 없습니다';
         if (r.error) note.className = 'note grow warn';
       } catch (e) { note.textContent = '확인하지 못했습니다'; note.className = 'note grow warn'; }
       ev.target.disabled = false;

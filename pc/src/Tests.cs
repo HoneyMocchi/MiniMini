@@ -167,7 +167,6 @@ namespace MiniMini
                 + "\"assets\":[{\"name\":\"MiniMini-1.4.0.zip\",\"browser_download_url\":\"https://e/z\"},{\"name\":\"MiniMini-1.4.0.zip.sha256\",\"browser_download_url\":\"https://e/s\"},{\"name\":\"other.txt\",\"browser_download_url\":\"https://e/o\"}]}";
             var r = Updater.ParseRelease(json);
             Check("릴리스 읽기: 버전 · zip · 해시 파일", r != null && r.VersionText == "1.4.0" && r.ZipUrl == "https://e/z" && r.ShaUrl == "https://e/s");
-            Check("릴리스 설명을 평문으로", Updater.PlainNotes(r.Notes, 600) == "바뀐 점\n· 목표 창 추가\n· 링 색");
             Check("태그가 버전이 아니면 무시", Updater.ParseRelease("{\"tag_name\":\"nightly\"}") == null);
 
             // 지금 exe를 그대로 넣은 zip으로 받기 · 검증 경로를 밟습니다.

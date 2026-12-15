@@ -50,14 +50,14 @@
     box.innerHTML = '<span class="msg">불러오는 중</span>';
     let r;
     try { r = await fetch('api/admin', { headers: { 'X-MiniMini-Admin': token }, cache: 'no-store' }); }
-    catch (e) { box.innerHTML = '<span class="warn">서버에 닿지 못했습니다</span>'; return; }
-    if (r.status === 401) { sessionStorage.removeItem('mm.admin'); return ask('비밀번호가 맞지 않습니다'); }
-    if (r.status === 503) { box.innerHTML = '<span class="warn">관리 기능이 꺼져 있습니다(ADMIN_TOKEN 없음)</span>'; return; }
+    catch (e) { box.innerHTML = '<span class="warn">서버 연결 실패</span>'; return; }
+    if (r.status === 401) { sessionStorage.removeItem('mm.admin'); return ask('비밀번호를 확인하세요'); }
+    if (r.status === 503) { box.innerHTML = '<span class="warn">관리 꺼짐 · ADMIN_TOKEN 없음</span>'; return; }
     if (!r.ok) { box.innerHTML = `<span class="warn">불러오지 못했습니다(${r.status})</span>`; return; }
     const { users } = await r.json();
     out.hidden = false;
     count.textContent = `공유 중 ${users.length}명`;
-    if (!users.length) { box.innerHTML = '<span class="msg">아직 공유한 사람이 없습니다</span>'; return; }
+    if (!users.length) { box.innerHTML = '<span class="msg">공유한 사람 없음</span>'; return; }
     box.innerHTML = `<table><tr><th>별명</th><th>마지막 기록</th><th class="r">오늘</th><th class="r">이번 주</th><th class="r">연속</th><th class="r">레벨</th><th class="r">모두</th><th class="r">친구</th><th>버전</th><th></th></tr>`
       + users.map(u => {
         const day = u.day && u.day.end > nowSec() ? u.day.sec : 0, week = u.week && u.week.end > nowSec() ? u.week : { sec: 0, days: 0, goal: u.week ? u.week.goal : 0 };

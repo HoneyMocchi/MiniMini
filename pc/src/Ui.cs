@@ -123,19 +123,13 @@ namespace MiniMini
             int y = pad;
             AddLabel("MiniMini " + r.VersionText, pad, y, Theme.Text, 15f, FontStyle.Bold);
             y += 34;
-            AddLabel("지금 " + Updater.Format(current), pad, y, Theme.Time, 9f);
+            AddLabel("현재 버전 " + Updater.Format(current), pad, y, Theme.Time, 9f);
             y += 28;
-            string notes = Updater.PlainNotes(r.Notes, 600);
-            if (notes.Length > 0)
-            {
-                var l = AddLabel(notes, pad, y, Theme.Mute, 9f, FontStyle.Regular, W - pad * 2);
-                y += l.PreferredHeight + 16;
-            }
             bar = new ProgressLine { Left = pad, Top = y + 8, Width = W - pad * 2, Visible = false };
             status = AddLabel("", pad, y + 22, Theme.Mute, 9f, FontStyle.Regular, W - pad * 2);
             Controls.Add(bar);
 
-            skip = new FlatButton("이 버전 건너뛰기") { Left = pad - 8, Top = y };
+            skip = new FlatButton("건너뛰기") { Left = pad - 8, Top = y };
             ok = new FlatButton("업데이트", true) { Top = y };
             later = new FlatButton("나중에") { Top = y };
             close = new FlatButton("닫기") { Top = y, Visible = false };

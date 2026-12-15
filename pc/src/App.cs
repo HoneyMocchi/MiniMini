@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -67,12 +67,19 @@ namespace MiniMini
             if (!opt.Demo)
             {
                 sensor = new Sensor(OnPen);
-                if (!cfg.AutostartChosen)
+                try
                 {
                     // 처음 켰을 때는 윈도우 시작 시 실행을 켜 둡니다. 설정에서 끄면 그 뒤로는 건드리지 않습니다.
-                    try { Autostart.Enabled = true; cfg.AutostartChosen = true; cfg.Save(); Log.Write("윈도우 시작 시 실행을 기본으로 켰습니다"); }
-                    catch (Exception ex) { Log.Write("시작 시 실행을 켜지 못했습니다: " + ex.Message); }
+                    if (!cfg.AutostartChosen || (cfg.AutostartOn == true && !Autostart.Enabled))
+                    {
+                        Autostart.Enabled = true;
+                        cfg.AutostartOn = true;
+                        cfg.AutostartChosen = true;
+                        cfg.Save();
+                        Log.Write("윈도우 시작 시 실행을 등록했습니다");
+                    }
                 }
+                catch (Exception ex) { Log.Write("시작 시 실행을 켜지 못했습니다: " + ex.Message); }
                 if (Settings.CleanNick(cfg.Nick) == null) { cfg.Nick = Settings.NewNick(); cfg.Save(); }
                 history.SetPath(cfg.HistoryLog, 0);
                 CountToday();
@@ -95,7 +102,7 @@ namespace MiniMini
                 if (!cfg.ShareOn)
                 {
                     ThreadPool.QueueUserWorkItem(_ => { try { SetShare(true); } catch (Exception ex) { Log.Write("기록 공유를 켜지 못했습니다: " + ex.Message); } });
-                    Balloon("기록 공유를 켰습니다. 초대한 친구에게 요약이 보입니다(설정 → 공유에서 끌 수 있음)");
+                    Balloon("기록 공유 켜짐 · 친구는 요약만");
                 }
             }
 
@@ -142,7 +149,7 @@ namespace MiniMini
                     Log.Write("업데이트 후 시작: " + CurrentVersion);
                     int pid = opt.AfterUpdatePid;
                     ThreadPool.QueueUserWorkItem(_ => Updater.CleanupAfter(pid));
-                    Balloon(CurrentVersion + "(으)로 업데이트했습니다");
+                    Balloon(CurrentVersion + " 업데이트 완료");
                 }
             }
             if (opt.TestUpdateZip != null)
@@ -152,7 +159,7 @@ namespace MiniMini
                 var v = Updater.ParseVersion(System.IO.Path.GetFileNameWithoutExtension(zip).Replace("MiniMini-", ""));
                 var r = new ReleaseInfo
                 {
-                    Version = v, VersionText = Updater.Format(v), ZipName = System.IO.Path.GetFileName(zip), Notes = "· 시험 업데이트",
+                    Version = v, VersionText = Updater.Format(v), ZipName = System.IO.Path.GetFileName(zip),
                     ZipUrl = new Uri(zip).AbsoluteUri, ShaUrl = System.IO.File.Exists(zip + ".sha256") ? new Uri(zip + ".sha256").AbsoluteUri : null,
                 };
                 if (opt.Yes) StartUpdate(r, p => { }, msg => Log.Write("시험 업데이트 결과: " + msg));
@@ -301,7 +308,7 @@ namespace MiniMini
                     {
                         bool on = req != null && req.ContainsKey("on") && true.Equals(req["on"]);
                         // 설정 저장은 다른 곳(작업 내역 로그 고르기)처럼 UI 스레드에서 합니다.
-                        host.Invoke((Action)(() => { Autostart.Enabled = on; if (!cfg.AutostartChosen) { cfg.AutostartChosen = true; cfg.Save(); } }));
+                        host.Invoke((Action)(() => { Autostart.Enabled = on; cfg.AutostartChosen = true; cfg.AutostartOn = on; cfg.Save(); }));
                     }
                     return ApiReply.Ok("{\"on\":" + (Autostart.Enabled ? "true" : "false") + "}");
                 case "POST theme":
@@ -327,6 +334,7 @@ namespace MiniMini
                         ResendNow();   // 친구 화면에 바로 보이도록 다시 올립니다
                         return ApiReply.Ok(ShareJson());
                     }
+                case "POST account":
                 case "GET friends":
                 case "POST friends":
                     {
@@ -335,7 +343,22 @@ namespace MiniMini
                         if (!cfg.ShareOn || key == null) return method == "GET" ? ApiReply.Ok("{\"on\":false,\"friends\":[]}") : ApiReply.Fail(409, "share off");
                         try
                         {
-                            var r = Share.Friends(Share.Server(cfg), key, method == "POST" ? (body.Length > 0 ? body : "{}") : null);
+                            bool account = name == "account";
+                            string action = account && req != null ? Json.Str(req, "action") : null;
+                            if (action == "join" || action == "invite" || action == "send")
+                            {
+                                if (ledger.BrokenAt >= 0) return ApiReply.Fail(409, "ledger");
+                                // 연결 직전 원장 전체를 보내므로 오래된 서버 사본으로 시작하지 않습니다.
+                                lock (shareGate)
+                                {
+                                    if (shareBusy) return ApiReply.Fail(409, "busy");
+                                    shareBusy = true;
+                                }
+                                ShareNow();
+                                if (shareError != null || key != cfg.ShareKey) return ApiReply.Fail(502, "upload");
+                                if (action == "send") return ApiReply.Ok("{}");
+                            }
+                            var r = Share.RequestJson(Share.Server(cfg), key, method == "POST" ? (body.Length > 0 ? body : "{}") : null, account);
                             return new ApiReply { Status = r.Key, Json = r.Value.Length > 0 ? r.Value : "{}" };
                         }
                         catch (Exception ex) { Log.Write("친구 목록을 가져오지 못했습니다: " + ex.Message); return ApiReply.Fail(502, "network"); }
@@ -686,7 +709,7 @@ namespace MiniMini
             bool newer = r != null && r.Version > Updater.Current;
             if (!newer)
             {
-                if (manual) Balloon(error != null ? "업데이트를 확인하지 못했습니다" : "최신 버전입니다");
+                if (manual) Balloon(error != null ? "업데이트 확인 실패" : "최신 버전");
                 return;
             }
             // 자동 확인은 건너뛴 버전과 "나중에"를 존중하고, 직접 누른 확인은 언제나 보여 줍니다.
@@ -696,7 +719,7 @@ namespace MiniMini
 
         void ShowUpdate(ReleaseInfo r)
         {
-            if (!Updater.CanWrite()) { Log.Write("exe 폴더에 쓸 수 없어 업데이트를 건너뜁니다"); Balloon(r.VersionText + "이(가) 나왔지만 이 폴더에는 쓸 수 없습니다"); return; }
+            if (!Updater.CanWrite()) { Log.Write("exe 폴더에 쓸 수 없어 업데이트를 건너뜁니다"); Balloon(r.VersionText + " 업데이트 불가 · 폴더 쓰기 권한 필요"); return; }
             updateForm = new UpdateForm(r, Updater.Current);
             var form = updateForm;
             form.Accept += () => StartUpdate(r, p => form.ShowProgress(p), reason => form.ShowError(reason));
@@ -787,7 +810,7 @@ namespace MiniMini
             if (readyEvent != null) { readyEvent.Dispose(); readyEvent = null; }
             updating = false;
             Log.Write("업데이트 실패: " + reason);
-            if (updateFailed != null) updateFailed(reason);
+            if (updateFailed != null) updateFailed(swapped ? "업데이트 실패 · 이전 버전으로 복귀" : "업데이트 실패 · 다시 시도하세요");
         }
 
         public void ExitApp()

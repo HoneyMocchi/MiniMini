@@ -61,10 +61,10 @@ namespace MiniMini
         public static void Upload(string server, string key, byte[] gz) { Send("PUT", server, key, gz); }
         public static void Delete(string server, string key) { Send("DELETE", server, key, null); }
 
-        // 친구 API(web/api/friends.js)를 그대로 거쳐 줍니다. 서버가 돌려준 상태 코드와 본문을 그대로 돌려줍니다.
-        public static KeyValuePair<int, string> Friends(string server, string key, string jsonBody)
+        // 친구와 기기 연결 요청을 중계합니다. 통합 기록은 압축을 풀어 로컬 화면에 줍니다.
+        public static KeyValuePair<int, string> RequestJson(string server, string key, string jsonBody, bool account = false)
         {
-            var req = (HttpWebRequest)WebRequest.Create(server + "/api/friends");
+            var req = (HttpWebRequest)WebRequest.Create(server + (account ? "/api/account" : "/api/friends"));
             req.Method = jsonBody == null ? "GET" : "POST";
             req.UserAgent = "MiniMini/" + App.CurrentVersion + " (Windows)";
             req.Headers["X-MiniMini-Key"] = key;
@@ -81,7 +81,9 @@ namespace MiniMini
             try { r = (HttpWebResponse)req.GetResponse(); }
             catch (WebException ex) { r = ex.Response as HttpWebResponse; if (r == null) throw; }
             using (r)
-            using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+            using (var stream = r.GetResponseStream())
+            using (var sr = new StreamReader(account && r.ContentType.StartsWith("application/octet-stream")
+                ? new GZipStream(stream, CompressionMode.Decompress) : stream, Encoding.UTF8))
                 return new KeyValuePair<int, string>((int)r.StatusCode, sr.ReadToEnd());
         }
 
