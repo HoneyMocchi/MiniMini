@@ -33,7 +33,10 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object {
 
 # 화면(web\app.html과 공용 스크립트)을 exe 안에 넣습니다. 리소스 이름은 "web/<상대 경로>"이고 Server.cs의 Asset()이 읽습니다.
 $web = Join-Path (Split-Path $root) 'web'
-$resources = @('app.html', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js', 'lib\qr.js') | ForEach-Object {
+# 동작마다 전체 프레임을 저장하는 대신 두 조명의 무손실 부품만 포함합니다.
+$poses = @('poses/day-parts.webp','poses/night-parts.webp','poses/day-bounce.webp','poses/gold-bounce.webp','poses/night-bounce.webp')
+$resources = @($poses) + @('app.html', 'attic.webp', 'midnight.webp', 'poses/field.webp', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js', 'lib\qr.js')
+$resources = $resources | ForEach-Object {
     $f = Join-Path $web $_
     if (-not (Test-Path $f)) { throw "화면 파일이 없습니다: $f" }
     "/resource:$f,web/$($_ -replace '\\', '/')"

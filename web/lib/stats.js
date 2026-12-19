@@ -16,6 +16,9 @@
     const monthOf = di => { const d = dateOf(di); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
 
     const beats = (input || []).filter(b => b && b.m > 0).slice().sort((a, b) => a.m - b.m);
+    // 중복 분을 거른 기존 집계 루프에서 하루당 48바이트의 시간대 표를 만듭니다.
+    // 날짜 이동 때마다 전체 원장을 다시 조회하거나 서버에 데이터를 추가로 보낼 필요가 없습니다.
+    const hourly = new Map();
     const days = new Map(), weeks = new Map(), months = new Map(), years = new Map();
     const today = dayOf(now), recentFrom = today - 90;
     const hours90 = new Array(24).fill(0), weekday90 = new Array(7).fill(0);
@@ -28,6 +31,8 @@
       const s = Math.max(0, Math.min(60, b.s | 0)), k = Math.max(0, b.k | 0), di = dayOf(b.m);
       let d = days.get(di);
       if (!d) { d = { di, sec: 0, k: 0, sessions: 0, longest: 0 }; days.set(di, d); }
+      if (!hourly.has(di)) hourly.set(di, new Uint16Array(24));
+      hourly.get(di)[Math.floor((b.m - startOfDay(di)) / 60)] += s;
       d.sec += s; d.k += k; total += s; strokes += k;
       const wk = weekOf(di), mk = monthOf(di), y = dateOf(di).getUTCFullYear();
       weeks.set(wk, (weeks.get(wk) || 0) + s);
@@ -52,16 +57,25 @@
 
     // 오늘 · 이번 주 · 이번 달 · 올해와 그 목표
     const g = goalAt(startOfDay(today));
-    const wk = weekOf(today), wkStart = wk * 7 - 3, wGoal = goalAt(startOfDay(wkStart));
-    let weekDays = 0;
-    const weekCells = [];
-    for (let i = 0; i < 7; i++) { const sec = (days.get(wkStart + i) || { sec: 0 }).sec; const drawn = sec >= o.drawDayMin * 60; if (drawn) weekDays++; weekCells.push({ di: wkStart + i, sec, drawn, future: wkStart + i > today }); }
-    const td = dateOf(today), y = td.getUTCFullYear(), mo = td.getUTCMonth(), mk = y * 12 + mo;
-    const firstOfMonth = Math.floor(Date.UTC(y, mo, 1) / 86400000), firstOfYear = Math.floor(Date.UTC(y, 0, 1) / 86400000);
-    const mCustom = goalAt(startOfDay(firstOfMonth)).monthly, yCustom = goalAt(startOfDay(firstOfYear)).yearly;
-    const monthGoal = mCustom ? mCustom * 3600 : A.monthGoal(months.get(mk - 1) || 0);
-    const yearGoal = yCustom ? yCustom * 3600 : A.yearGoal(years.get(y - 1) || 0);
-
+    // 날짜 이동 시 원본 기록을 다시 순회하지 않고 이미 집계한 기간별 합계를 사용합니다.
+    // 주간 칸의 미래 여부는 선택 날짜가 아닌 실제 오늘을 기준으로 유지합니다.
+    function periodAt(day) {
+      const wk = weekOf(day), wkStart = wk * 7 - 3, wGoal = goalAt(startOfDay(wkStart));
+      let weekDays = 0;
+      const weekCells = [];
+      for (let i = 0; i < 7; i++) { const sec = (days.get(wkStart + i) || { sec: 0 }).sec; const drawn = sec >= o.drawDayMin * 60; if (drawn) weekDays++; weekCells.push({ di: wkStart + i, sec, drawn, future: wkStart + i > today }); }
+      const td = dateOf(day), y = td.getUTCFullYear(), mo = td.getUTCMonth(), mk = y * 12 + mo;
+      const firstOfMonth = Math.floor(Date.UTC(y, mo, 1) / 86400000), firstOfYear = Math.floor(Date.UTC(y, 0, 1) / 86400000);
+      const mCustom = goalAt(startOfDay(firstOfMonth)).monthly, yCustom = goalAt(startOfDay(firstOfYear)).yearly;
+      const monthGoal = mCustom ? mCustom * 3600 : A.monthGoal(months.get(mk - 1) || 0);
+      const yearGoal = yCustom ? yCustom * 3600 : A.yearGoal(years.get(y - 1) || 0);
+      return {
+        week: { sec: weeks.get(wk) || 0, days: weekDays, goal: wGoal.weekly, cells: weekCells },
+        month: { key: mk, sec: months.get(mk) || 0, goal: monthGoal, custom: !!mCustom },
+        year: { key: y, sec: years.get(y) || 0, goal: yearGoal, custom: !!yCustom },
+      };
+    }
+    const wk = weekOf(today), y = dateOf(today).getUTCFullYear();
     const last12 = [];
     for (let w = wk - 11; w <= wk; w++) last12.push({ wk: w, start: w * 7 - 3, sec: weeks.get(w) || 0 });
     const weekdayCount = new Array(7).fill(0);
@@ -73,14 +87,12 @@
       longest,
       bestDay: best(dayMap), bestWeek: best(weeks), bestMonth: best(months),
       todaySec: (days.get(today) || { sec: 0 }).sec, dailyGoal: g.daily * 60,
-      week: { sec: weeks.get(wk) || 0, days: weekDays, goal: wGoal.weekly, cells: weekCells },
-      month: { key: mk, sec: months.get(mk) || 0, goal: monthGoal, custom: !!mCustom },
-      year: { key: y, sec: years.get(y) || 0, goal: yearGoal, custom: !!yCustom },
+      ...periodAt(today), periodAt,
       pace: { avg: paceSum / 28, delta: (days.get(today) || { sec: 0 }).sec - paceSum / 28 },
       last12, hours90, weekdayAvg: weekday90.map((v, i) => weekdayCount[i] ? v / weekdayCount[i] : 0),
       goalNow: g, goalUpcoming: goals.length && goals[goals.length - 1].from > now ? goals[goals.length - 1] : null,
       firstYear: days.size ? dateOf(Math.min(...days.keys())).getUTCFullYear() : y,
-      dateOf, startOfDay, dayOf,
+      dateOf, startOfDay, dayOf, hourly, startHour: o.dayStartHour, dailyAt: di => goalAt(startOfDay(di)).daily * 60,
     };
   }
 

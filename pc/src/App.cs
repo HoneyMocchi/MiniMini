@@ -295,6 +295,13 @@ namespace MiniMini
             var req = method == "POST" && body.Length > 0 ? Json.Parse(body) : null;
             switch (method + " " + name)
             {
+                // 오늘 화면이 보일 때만 호출합니다. 드로잉 내용이나 다른 센서 값은 반환하지 않습니다.
+                case "POST weatherInfo": return StudioWeather.Get(false);
+                case "POST weather": return StudioWeather.Get(true);
+                case "POST weatherCity": return StudioWeather.SelectCity(Json.Str(req,"city"));
+                case "GET counting":
+                    if (Hub.IsMinimized) return ApiReply.Ok("{\"paused\":true}");
+                    lock (meter) return ApiReply.Ok(meter.Counting ? "{\"counting\":true}" : "{\"counting\":false}");
                 case "GET state": return State(Query(body, "rev"));
                 case "POST goal":
                     {
@@ -485,7 +492,7 @@ namespace MiniMini
                 .Append(",\"demo\":").Append(opt.Demo ? "true" : "false")
                 .Append(",\"tzMin\":").Append((int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes)
                 .Append(",\"autostart\":").Append(auto ? "true" : "false")
-                .Append(",\"theme\":").Append(Json.Write(opt.Demo ? "dark" : cfg.ThemeOrDefault))
+                .Append(",\"theme\":").Append(Json.Write(opt.Demo ? "peach" : cfg.ThemeOrDefault))
                 .Append(",\"ledger\":{\"ok\":").Append(broken < 0 ? "true" : "false").Append(",\"brokenAt\":").Append(broken).Append('}')
                 .Append(",\"goals\":").Append(GoalsJson(goals))
                 .Append(",\"sense\":").Append(SenseJson())

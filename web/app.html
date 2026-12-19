@@ -61,7 +61,7 @@
     color-scheme: light;
   }
   /* 밝은 바탕에서는 링 색을 한 단계 진하게 씁니다(값은 스크립트의 RING_LIGHT). */
-  html[data-theme="white"], html[data-theme="pink"], html[data-theme="mint"] {
+  html[data-theme="peach"], html[data-theme="white"], html[data-theme="pink"], html[data-theme="mint"] {
     --r1: #F26B43; --r2: #EBA91F; --r3: #2FBF8A; --r4: #2C9FE0; --r5: #8B6AF0; --r6: #E5509A;
   }
   * { box-sizing: border-box; }
@@ -235,6 +235,15 @@
   .fr-award { position: relative; display: grid; place-items: center; padding: 2px; border: none; background: transparent; cursor: pointer; }
   #friend-info { width: min(390px, 92vw); max-height: 85vh; color: var(--text); overflow-wrap: anywhere; }
   #friend-info::backdrop { background: #0008; }
+  /* 홈의 가로형 업적 띠와 분리합니다. 창 높이가 부족해도 이름과 닫기는
+     제자리에 남고 가운데 기록과 업적 목록만 세로로 스크롤합니다. */
+  #friend-info[open] { display:flex; flex-direction:column; gap:12px; overflow:hidden; padding:16px; }
+  #friend-info :is(h1,form) { flex:none; margin:0; }
+  #friend-info h1 { font-size:18px; }
+  #friend-info .friend-body { min-height:0; overflow:auto; overscroll-behavior:contain; }
+  #friend-info h2 { margin:18px 0 8px; font-size:14px; }
+  #friend-info article > div:last-child { min-width:0; }
+  #friend-info article svg { display:block; }
   #friend-info article { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
   #friend-info article > div:first-child { flex: none; }
   #friend-info p { margin: 6px 0; }
@@ -266,12 +275,301 @@
   .theme-opt .sw::after { content: ''; position: absolute; right: 9px; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--b); }
   .off-msg { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--mute); }
   @media (prefers-reduced-motion: reduce) { .stage { animation: none; } .ring, .ring .cap, .meter i, .tilt > div { transition: none !important; } }
+  /* 피치는 기존 테마 선택을 덮어쓰지 않는 별도 팔레트입니다. 그래프는 공통 색상 변수를 사용합니다. */
+  html[data-theme="peach"] {
+    --bg:#fffaf7;--surface:#fffdfb;--side:#fff7f2;--raise:#ffe5dd;--chip:#ffdfd6;--line:#efd8cf;--grid:#efdad3;--axis:#c58c80;
+    --text:#412620;--warm:#ab4035;--sand:#a84b37;--time:#835144;--mute:#785b53;--bar:#f78678;--bar-now:#df544b;
+    --overlay:rgba(255,248,244,.93);--tip-bg:#462622;--tip-text:white;--ring-label:#984035;--on-warm:#fff;--warm-hot:#98372e;--switch-on:#ed8171;
+    --h1:#ffd6c8;--h2:#ffb6a2;--h3:#f88b78;--h4:#d95748;--h5:#a3322d;color-scheme:light;
+  }
+  main {min-width:0}
+  .card,.paper,.attic{border-radius:18px}
+  .page:has(.studio){max-width:1280px;padding:20px clamp(16px,2vw,32px) 48px}
+  @media(min-width:721px){
+    .side{width:clamp(148px,16vw,210px);padding:22px 12px}
+    .brand{font-size:clamp(17px,1.65vw,22px);gap:7px;padding:0 4px 25px}
+    .side nav{gap:7px}
+    .side nav button{padding:13px 14px;border-radius:14px;font-size:16px;font-weight:650;color:var(--text)}
+    .side nav button.on{background:var(--chip);color:var(--warm)}
+    .side nav button svg{width:21px;height:21px}
+  }
+  .dayline,.daypick,.inkhead,.inkrow{display:flex;align-items:center}
+  .dayline{gap:12px;margin-bottom:16px;flex-wrap:wrap;color:var(--mute);font-size:13px}
+  .daypick{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .dayline button,.inkhead button{background:none;border:0;cursor:pointer;color:var(--warm);padding:5px 9px;font-weight:650;border-radius:10px}
+  .daypick button{font-size:16px;color:var(--text)}
+  .daypick button:not([data-shift="0"]){font-size:24px;line-height:28px;padding:4px 14px}
+  .dayline button:enabled:hover,.inkhead button:hover{background:var(--raise)}
+  .dayline button:disabled{opacity:.3;cursor:default}
+  .studio{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);grid-template-rows:1fr auto;gap:16px;min-height:0}
+  /* 상단 요약과 방 사이에 짧은 그라데이션만 둡니다. 배경은 로컬 WebP 한 장이며 타이머가 없습니다. */
+  .attic{grid-row:span 2;background:var(--raise);overflow:hidden;display:flex;flex-direction:column;container-type:inline-size}
+  .summary{padding:clamp(18px,7cqw,34px) 7cqw 8px;z-index:1}
+  .summary h1,.inkhead h2{font-size:clamp(17px,1.6vw,23px);color:var(--text);font-weight:780;letter-spacing:-.045em;margin:0}
+  .count{font-size:15cqw;letter-spacing:-.055em;font-weight:850;line-height:1.35;margin:5px 0 12px;white-space:nowrap}
+  .count small{font-size:.57em;font-weight:750;margin-left:.08em}
+  .petal{display:inline-block;padding:6px 11px;border-radius:99px;color:var(--warm);background:var(--raise);font-size:clamp(12px,1.1vw,15px);font-weight:650;letter-spacing:-.025em}
+  .summary .petal{background:var(--surface)}
+  .room{flex:1;min-height:245px;background:linear-gradient(var(--raise),transparent 17%),url("attic.webp") center 62%/cover no-repeat}
+  html:is([data-theme="navy"],[data-theme="dark"]) .room{background-image:linear-gradient(var(--raise),transparent 20%),linear-gradient(#18163955,#20122a44),url("attic.webp")}
+  .paper{padding:clamp(16px,1.8vw,28px);border:1px solid var(--line);background:var(--surface);min-width:0}
+  .inkhead{justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .timeline{display:flex;flex-direction:column;min-height:205px}
+  .plot{display:flex;flex:1;margin:20px 0 6px;min-height:95px}
+  .scale,.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .scale{flex-direction:column;width:36px;margin:-8px 0}
+  .ticks{margin-left:30px;margin-right:-5px}
+  .daylink,.blankplot{color:var(--warm);background:none;border:0;padding:0;cursor:pointer}
+  .daylink:hover{text-decoration:underline}
+  .inkhead .fact,.blankplot{border-radius:30px;padding:6px 10px;color:var(--warm);background:var(--raise);font-size:clamp(11px,1vw,14px)}
+  .blankplot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;background:var(--surface);border:1px solid var(--line)}
+  span.blankplot,.inkhead .fact:disabled{cursor:default}
+  button.blankplot:hover,.inkhead .fact:enabled:hover{background:var(--chip)}
+  .columns24{position:relative;display:flex;flex:1;background:linear-gradient(var(--grid) 1px,transparent 1px) top/100% 25%;border-bottom:1px solid var(--axis)}
+  .columns24 div{flex:1;display:flex;align-items:end;justify-content:center}
+  .columns24 div:hover{background:var(--raise)}
+  .columns24 i,.track i{display:block;background:linear-gradient(var(--bar),var(--bar-now));border-radius:6px 6px 1px 1px;width:78%}
+  .columns24 i.peak{background:var(--bar-now)}
+  .logbook .inkhead{margin-bottom:12px}
+  .inkrow{gap:9px;min-height:clamp(39px,5.7vh,58px);font-size:clamp(14px,1.15vw,17px)}
+  .inkrow+.inkrow{border-top:1px solid var(--line)}
+  .inkrow svg{color:var(--warm)}
+  .inkrow b{margin-left:auto;font-variant-numeric:tabular-nums}
+  .logbook .track{background:var(--raise);border-radius:10px;margin:0 0 12px}
+  .track i{height:9px;border-radius:10px;background:linear-gradient(90deg,var(--bar),var(--bar-now))}
+  .page:has(.studio) .hero{margin-top:18px}
+  @media(max-width:880px){
+    .studio{grid-template-columns:1fr;min-height:0;grid-template-rows:auto;gap:12px}
+    .attic{grid-row:auto;flex-direction:row;min-height:175px}
+    .summary{padding:20px 0 20px 5cqw;width:56%;align-self:center}
+    .count{font-size:9cqw}
+    .room,html:is([data-theme="navy"],[data-theme="dark"]) .room{min-height:0;background:linear-gradient(90deg,var(--raise),transparent 24%),url("attic.webp") center 65%/cover}
+    .page:has(.studio){padding:14px 12px 32px}
+    .inkhead .petal{font-size:11px;padding:5px 7px}
+    .daypick button{font-size:14px}
+    .dayline{margin-bottom:12px}
+  }
+  @media(max-width:410px){.summary .petal{font-size:11px;padding:5px 7px}.inkrow{font-size:13px}.paper{padding:13px}}
+
+
+  /* 오늘 화면에서만 남은 높이를 작업실에 배정합니다. 동기화 알림이 생겨도
+     날짜와 목표, 업적의 실제 높이부터 확보합니다. 초소형 창은 스크롤을 허용합니다. */
+  @media(min-width:681px){
+    .page:has(.studio){height:100%;display:flex;flex-direction:column;gap:clamp(6px,1.3vh,16px);padding:clamp(8px,1.6vh,18px) clamp(10px,1.6vw,25px)}
+    .page:has(.studio)>:not(.studio){flex:none}
+    .dayline{margin:0}
+    .studio{flex:1 0 auto;grid-template-columns:minmax(0,38fr) minmax(0,62fr);grid-template-rows:1fr auto;gap:clamp(7px,1.4vh,18px)}
+    .attic{grid-row:span 2;flex-direction:column;min-height:0}
+    .summary{padding:clamp(9px,2vh,23px) 6cqw 4px;width:100%}
+    .count{font-size:min(15cqw,6.5vh);margin:0 0 4px}
+    .room,html:is([data-theme="navy"],[data-theme="dark"]) .room{min-height:95px;background:linear-gradient(var(--raise),transparent 16%),url("attic.webp") center 65%/cover}
+    .paper{padding:clamp(8px,1.7vh,23px) clamp(12px,1.5vw,24px)}
+    .timeline{min-height:0}
+    .plot{min-height:52px;margin-top:14px;margin-bottom:3px}
+    .inkrow{min-height:clamp(24px,4.5vh,48px)}
+    .logbook .inkhead{margin:0}
+    .logbook .track{margin:1px 0 4px}
+    .logbook .track i{height:6px}
+    .petal{padding:4px 9px}
+    /* 동일한 하루 합계가 큰 글씨로 이미 있으므로 링 중앙은 작게 유지합니다. */
+    .page:has(.studio) .hero{margin:0;gap:12px}
+    .ring-wrap{zoom:.34}
+    .ringtxt b{font-size:28px}
+    .hero .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .hero .stat,.ribbon .card,.awards{padding:8px 12px;border-radius:13px}
+    .stat .row{gap:4px}
+    .stat .val{font-size:13px}
+    .stat .dots{gap:3px;margin-top:6px}
+    .stat .dots i,.stat .meter{height:6px}
+    .stat .meter{margin-top:12px}
+    .ribbon,.ribbon .row2,.awards{display:flex;align-items:stretch;gap:10px;margin:0}
+    .ribbon .row2{flex:1}
+    .ribbon .lv{flex:1;gap:9px}
+    .ribbon .lv .num{zoom:.72}
+    .ribbon .big,.ribbon .title{display:inline;font-size:15px}
+    .ribbon .title{margin-left:6px;font-size:12px}
+    .ribbon .sub,.ribbon .pace{font-size:11px;margin:0}
+    .awards{align-items:center;border:1px solid var(--line);background:var(--surface)}
+    .awards h2{font-size:13px;margin:0;white-space:nowrap}
+    .awards .empty{padding:0;font-size:12px}
+    .awards .recent{flex-wrap:nowrap;gap:3px}
+    .awards .b{min-width:0;padding:0}
+    .awards .tilt{zoom:.5}
+    .awards .b :is(.n,.t,.d){display:none}
+  }
+  @media(min-width:681px) and (max-width:1000px){
+    .side{width:66px;padding:12px 5px;flex-direction:column;border:0}
+    body{flex-direction:row}
+    .side nav{flex-direction:column;gap:4px}
+    .side nav button{flex-direction:column;gap:3px;font-size:12px;padding:8px 0;width:100%;align-items:center}
+    .brand,.side .foot{display:none}
+    .hero .stat,.ribbon .card,.awards{padding:6px 7px}
+    .hero .cards,.ribbon,.ribbon .row2,.awards{gap:5px}
+    .stat .val,.stat .sub,.stat .lbl{font-size:11px}
+    .awards{flex-direction:column;justify-content:center}
+    .awards .tilt{zoom:.36}
+    .ribbon .lv .num{zoom:.55}
+    .inkhead .fact{font-size:11px;padding:4px 6px}
+    .inkhead h2{font-size:15px}
+  }
+  @media(min-width:681px) and (max-height:635px){
+    .ring-wrap{zoom:.26}
+    .hero .stat,.ribbon .card,.awards{padding:4px 8px}
+    .daypick button,.daypick button:not([data-shift="0"]){padding-block:0}
+    .inkhead button{padding-block:2px}
+    .inkrow{min-height:23px;font-size:13px}
+    .paper{padding-block:7px}
+    .summary h1,.inkhead h2{font-size:15px}
+    .side nav button{padding-block:7px}
+  }
+
+  /* 720px 근처에서도 링은 별도 줄로 밀리지 않게 기간별 목표 옆에 둡니다. */
+  @media(min-width:681px){
+    .page:has(.studio) .hero{grid-template-columns:auto 1fr}
+    .ringtxt b{font-size:36px}
+    .ringtxt span,.ringtxt em{display:none}
+    .ribbon .card:not(.lv){display:flex;flex-direction:column;justify-content:center}
+  }
+  /* 세로 창에서는 겹치는 시간 표기를 줄이고, 기간별 카드와 최근 배지는 그대로 둡니다. */
+  @media(max-width:680px){
+    .page:has(.studio){display:flex;flex-direction:column;gap:7px;padding:8px 10px}
+    .dayline{margin:0;gap:4px}
+    .daypick button,.daypick button:not([data-shift="0"]){padding:1px 8px}
+    .studio{gap:7px}
+    .attic{min-height:120px}
+    .summary{padding:8px 0 8px 12px}
+    .summary h1,.inkhead h2{font-size:14px}
+    .count{font-size:min(8.8cqw,36px);margin:1px 0}
+    .summary .petal,.inkhead .fact{padding:3px 6px;font-size:11px}
+    .paper{padding:7px 12px}
+    .timeline{min-height:0}
+    .plot{min-height:clamp(52px,10vh,105px);margin:10px 0 4px}
+    .scale,.ticks{font-size:10px}
+    .inkhead button{padding-block:1px}
+    .logbook .inkhead{margin:0}
+    .logbook .track{margin:0 0 4px}
+    .logbook .track i{height:5px}
+    .inkrow{min-height:25px;font-size:12px}
+    .page:has(.studio) .hero{display:block;margin:0}
+    .hero .ring-wrap{display:none}
+    .hero .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+    .hero .stat,.ribbon .card{padding:6px;border-radius:12px}
+    .stat .row{display:block;line-height:1.2}
+    .stat .lbl,.stat .val{display:block;font-size:12px}
+    .stat .sub{display:block;font-size:10px}
+    .dots{gap:2px;margin-top:5px}
+    .dots i,.stat .meter{height:5px}
+    .dots span{font-size:9px}
+    .ribbon .row2{margin:0;grid-template-columns:1fr auto;gap:4px}
+    .ribbon .lv{gap:5px}
+    .ribbon .num{zoom:.55}
+    .ribbon .title,.ribbon .big{display:inline;font-size:12px}
+    .ribbon .sub,.ribbon .pace{font-size:10px;margin:0}
+    .ribbon .lbl{font-size:11px}
+    .awards{display:flex;gap:6px;align-items:center;margin-top:7px}
+    .awards h2{margin:0;font-size:12px;white-space:nowrap}
+    .awards .empty{padding:0;font-size:12px}
+    .awards .recent{gap:4px;flex-wrap:nowrap}
+    .awards .b{min-width:0;padding:0}
+    .awards .tilt{zoom:.42}
+    .awards .b :is(.n,.t,.d){display:none}
+  }
+
+  @media(max-width:680px) and (max-height:770px){
+    .page:has(.studio),.studio{gap:4px}
+    .attic{min-height:94px}
+    .plot{min-height:48px}
+    .inkrow{min-height:21px}
+    .paper{padding-block:5px}
+    .ribbon .num{display:none}
+    .ribbon .lv .title{font-size:11px}
+    .ribbon .card{padding:4px}
+    .awards .tilt{zoom:.36}
+    .awards{margin-top:3px}
+    .page:has(.studio){padding-block:4px}
+    .stat .dots span{display:none}
+    .stat .meter{margin-top:5px}
+  }
+  /* 창틀, 전등, 타블렛의 좌표는 다락방 원화에 대한 비율입니다.
+     배경과 조명은 동일한 박스에 두어 화면 크기가 바뀌어도 광원이 붙어 움직입니다. */
+  .attic .room{position:relative;isolation:isolate;overflow:hidden;background:none!important;container-type:size}
+  /* Cycles에서 분리한 세 간접광 패스만 배경 안에서 혼합합니다.
+     창밖과 캐릭터는 각자 다른 광원을 쓰므로 블렌딩 범위에서 빼 둡니다. */
+  .loft{isolation:isolate}
+  .loft .bounce{position:absolute;inset:0;background-size:100% 100%;mix-blend-mode:screen}
+  .bounce.morning{background-image:url("poses/day-bounce.webp");opacity:var(--bDay)}
+  .bounce.evening{background-image:url("poses/gold-bounce.webp");opacity:var(--bGold)}
+  .bounce.midnight{background-image:url("poses/night-bounce.webp");opacity:var(--bNight)}
+  /* 원본 820×1025의 비율로 방 전체를 확대하고 넘치는 가장자리만 자릅니다.
+     날짜에 따라 통계 영역 높이가 달라져도 창문과 간접광이 벽에서 벗어나지
+     않도록 모든 배경 레이어가 같은 좌표계를 사용합니다. */
+  .loft{position:absolute;left:50%;top:54%;transform:translate(-50%,-54%);
+    width:max(100cqw,80cqh);aspect-ratio:4/5;overflow:hidden;pointer-events:none}
+  .loft .wall,.loft .light{position:absolute;inset:0}
+  .wall{background:url("attic.webp") center/100% 100%;filter:brightness(var(--value)) saturate(var(--chroma))}
+  .light{background:
+     radial-gradient(ellipse 36% 39% at 12% 54%,rgb(255 175 84 / var(--glow)),transparent),
+     radial-gradient(ellipse 55% 36% at 29% 86%,rgb(252 134 59 / var(--spill)),transparent),
+     radial-gradient(ellipse 42% 44% at 53% 31%,rgb(99 149 255 / var(--rim)),transparent),
+     linear-gradient(rgb(19 39 103 / var(--shade)),rgb(25 34 82 / var(--shade))),
+     linear-gradient(rgb(255 131 56 / var(--dusk)),rgb(255 169 109 / var(--dusk)))}
+  /* 원본 820×1025에서 유리 안쪽은 x=272~624, y=113~464입니다.
+     두 마스크의 교집합으로 네 유리창만 노출합니다. 나무 십자살과 테두리의
+     하이라이트는 낮·밤 원화에서 직접 보이고 해와 비는 창살 뒤를 지납니다. */
+  .windowSky{position:absolute;left:33.17%;top:11.02%;width:42.93%;height:34.24%;
+    overflow:hidden;border-radius:50%;box-shadow:inset 0 1px 5px #331f3826;
+    mask-image:linear-gradient(90deg,#000 46.8%,transparent 47.6% 52.6%,#000 53.4%),
+      linear-gradient(#000 45.5%,transparent 46.2% 52%,#000 52.7%);
+    mask-composite:intersect}
+  .windowSky:before{content:"";position:absolute;inset:0;opacity:var(--stars);background:radial-gradient(circle at 24% 31%,#fff 0 1px,transparent 1.4px),radial-gradient(circle at 61% 80%,#fff5db 0 .7px,transparent 1.3px);background-size:26% 39%,38% 29%}
+  .orb{position:absolute;left:var(--ox);top:var(--oy);width:20%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:var(--orb);box-shadow:0 0 10px 3px var(--halo)}
+  .cloud{position:absolute;left:var(--cloud);top:65%;height:18%;width:41%;filter:blur(1px);opacity:var(--mist);background:radial-gradient(ellipse 28% 53% at 48% 55%,white 63%,transparent),radial-gradient(ellipse 50% 27% at 50% 74%,#fff 68%,transparent),radial-gradient(ellipse 20% 42% at 72% 66%,white 50%,transparent)}
+  .bulb,.starLamp{position:absolute;left:9.8%;top:52.6%;width:6%;height:3%;border-radius:50%;background:#fff4be;opacity:var(--stars);box-shadow:0 0 5px 3px #ffdf8d,0 0 15px 8px #ffba55;transform:rotate(-16deg)}
+  .starLamp{left:23.55%;top:34.85%;height:1.9%;width:2.8%;box-shadow:0 0 5px 3px #ffdb7e,0 0 12px 6px #ffbd54}
+  .room .buddy{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:min(78cqw,68cqh);aspect-ratio:1;display:block;background:none;border:none;padding:0;border-radius:32%;cursor:pointer;touch-action:manipulation}
+  .buddy:before{content:"";position:absolute;left:9%;right:9%;bottom:-2%;height:19%;background:radial-gradient(ellipse,#52232877,transparent 70%)}
+  .buddy canvas{width:100%;height:100%;display:block;position:absolute;inset:0;will-change:transform}
+  .buddy:focus-visible{outline:2px solid var(--warm)}
+  .room:after{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(var(--raise),transparent 14%)}
+  .buddy-mode{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:8px}
+  .buddy-mode select{color:var(--text);background:var(--surface);border-radius:8px;border:1px solid var(--line);padding:6px;font:inherit}
+  @media(max-width:680px){.room:after{background:linear-gradient(90deg,var(--raise),transparent 18%)}}
+
+
+  .room .buddy[hidden]{display:none}.room .buddy:disabled{cursor:default}.measureFlag .live{animation:none;box-shadow:0 0 0 3px #65ca9b30;display:inline-block;margin-right:5px}
+  /* 밤 원화 속 조명과 창살을 보존합니다. 낮과 밤의 그림은 동일한 창 좌표를 공유합니다. */
+  .loft .midnightWall{position:absolute;inset:0;background:url("midnight.webp") center/100% 100%;opacity:var(--nite);filter:brightness(var(--value))}
+  .loft .bulb,.loft .starLamp{display:none}
+  .loft .windowSky{background:linear-gradient(color-mix(in srgb,var(--zenith) 42%,transparent),color-mix(in srgb,var(--horizon) 18%,transparent));filter:saturate(var(--chroma))}
+  .loft .orb{opacity:var(--visibility)}
+  .haze,.precip{position:absolute;inset:0;pointer-events:none}
+  .haze{background:#697890;opacity:calc(.64 * var(--overcast))}
+  [data-weather=fog] .haze{background:#c6cdd3;opacity:.75}
+  [data-weather=rain] .precip,[data-weather=storm] .precip{background:repeating-linear-gradient(112deg,transparent 0 10px,#d5e5ffad 11px,transparent 12px 24px);background-size:24px 22px;mask-image:repeating-linear-gradient(0deg,black,transparent 14px,black 22px);animation:drizzle 1s linear infinite}
+  [data-weather=snow] .precip{background:radial-gradient(circle at 16% 14%,white 1px,transparent 2px),radial-gradient(circle at 65% 74%,white 1.5px,transparent 2px);background-size:33px 44px;animation:drizzle 3s linear infinite}
+  @keyframes drizzle{to{background-position:0 44px}}
+  .room.sleeping .precip{animation-play-state:paused}
+  @media(prefers-reduced-motion:reduce){.room .precip{animation:none}}
+  .dayline .weatherTag{font-size:12px;color:var(--mute);margin-left:auto;cursor:help;white-space:nowrap}
+  @media(max-width:450px){.dayline .weatherTag{font-size:10px;margin-left:0}.dayline .measureFlag{font-size:10px}}
+  /* '오늘로'가 추가돼도 날씨가 다음 줄로 밀려서 방 전체가 내려가지 않도록 합니다. */
+  @media(max-width:450px){
+    .dayline:not(:has(small)){flex-wrap:nowrap}
+    .dayline .weatherTag{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    .dayline>button{white-space:nowrap;padding-inline:4px}
+    .daypick{flex:none}
+  }
+  .room .thought{display:grid;place-items:center;position:absolute;top:8%;right:-4%;width:clamp(24px,14cqw,54px);aspect-ratio:1.14;border-radius:48%;background:#fffaf3;color:#7f4039;box-shadow:0 2px 8px #31172e2e;font-size:clamp(14px,7cqw,27px);opacity:0;pointer-events:none}
+  .thought:after{content:"";position:absolute;left:13%;bottom:-9%;width:23%;height:24%;background:#fffaf3;clip-path:polygon(20% 0,100% 0,0 100%)}
+  .climateInfo{margin-top:8px;color:var(--mute);font-size:12px}
+  .climateInfo a{color:var(--warm)}
+
 </style>
 <script id="theme-boot">
   // 화면 스타일은 그리기 전에 정합니다(어두운 화면이 번쩍이지 않게). 고른 값은 PC 설정에 남고, 여기에도 마지막 값을 기억해 둡니다.
   (function () {
     try {
-      var c = localStorage.getItem('minimini.theme') || 'dark';
+      var c = localStorage.getItem('minimini.theme') || 'peach';
       if (c === 'system') c = matchMedia('(prefers-color-scheme: light)').matches ? 'white' : 'dark';
       document.documentElement.setAttribute('data-theme', c);
     } catch (e) { }
@@ -303,7 +601,7 @@
   // 아이폰 링크의 k(읽기 열쇠). 홈 화면 앱은 처음 연 주소를 그대로 쓰지만, 혹시 빠져도 기억해 둔 것을 씁니다.
   const phoneKey = phone ? (params.get('k') || localStorage.getItem('minimini.k') || '') : '';
   if (phone && /^[a-z2-7]{32}$/.test(phoneKey) && !params.has('admin')) localStorage.setItem('minimini.k', phoneKey);   // 관리 화면에서 연 남의 기록은 기억하지 않습니다
-  const WEB_VERSION = '0.4.0';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
+  const WEB_VERSION = '0.5.0';   // pc/src/Program.cs의 버전과 같아야 합니다(test/app.smoke.test.mjs가 확인)
   const RING_DARK = ['#FF8A65', '#FFC857', '#6EE7B7', '#60C5FA', '#A78BFA', '#F472B6'];
   const RING_LIGHT = ['#F26B43', '#EBA91F', '#2FBF8A', '#2C9FE0', '#8B6AF0', '#E5509A'];   // CSS의 밝은 스타일 --r1~6과 같아야 합니다
   const RING = RING_DARK.slice();   // 지금 스타일의 링 색. applyTheme이 바꿉니다
@@ -314,12 +612,13 @@
     ['dark', '다크', '#16171b', '#ec9270', '#ece8e1'],
     ['navy', '네이비', '#0f1626', '#6ea8ff', '#e6ecf5'],
     ['white', '화이트', '#f3f1ec', '#cf5528', '#1d1e22'],
+    ['peach', '피치', '#fffaf7', '#f78678', '#412620'],
     ['pink', '핑크', '#fdeff4', '#de3b7c', '#321d28'],
     ['mint', '민트', '#ebf6f1', '#149479', '#162b27'],
   ];
   const lightMq = matchMedia('(prefers-color-scheme: light)');
   let themeChoice = 'dark';
-  try { themeChoice = localStorage.getItem('minimini.theme') || 'dark'; } catch (e) { }
+  try { themeChoice = localStorage.getItem('minimini.theme') || 'peach'; } catch (e) { }
   // 고른 값(system 포함)을 기억하고, 실제로 칠할 스타일을 html에 붙입니다. 창 위 띠 색(theme-color)도 바탕색에 맞춥니다.
   function applyTheme(choice) {
     if (!THEMES.some(t => t[0] === choice)) choice = 'dark';
@@ -327,7 +626,7 @@
     try { localStorage.setItem('minimini.theme', choice); } catch (e) { }
     const t = choice === 'system' ? (lightMq.matches ? 'white' : 'dark') : choice;
     document.documentElement.setAttribute('data-theme', t);
-    const bg = { dark: '#16171b', navy: '#0f1626', white: '#f3f1ec', pink: '#fdeff4', mint: '#ebf6f1' }[t];
+    const bg = { peach:'#fffaf7', dark: '#16171b', navy: '#0f1626', white: '#f3f1ec', pink: '#fdeff4', mint: '#ebf6f1' }[t];
     RING.splice(0, RING.length, ...(t === 'dark' || t === 'navy' ? RING_DARK : RING_LIGHT));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', bg);
@@ -419,7 +718,7 @@
           } catch { syncError = true; }
         }
       }
-      catch (e) { document.getElementById('main').innerHTML = '<div class="off-msg">MiniMini가 꺼져 있습니다</div>'; state = null; return; }
+      catch (e) { unmountBuddy(); document.getElementById('main').innerHTML = '<div class="off-msg">MiniMini가 꺼져 있습니다</div>'; state = null; return; }
     } else if (phone) {
       const msg = t => { document.getElementById('main').innerHTML = `<div class="off-msg">${t}</div>`; };
       if (!/^[a-z2-7]{32}$/.test(phoneKey)) { msg('PC 설정에서 아이폰 링크를 열어 주세요'); return; }
@@ -466,13 +765,530 @@
     const cur = view();
     document.querySelector('.side nav').innerHTML = VIEWS.map(([k, label, d]) => `<button data-go="${k}" class="${k === cur ? 'on' : ''}">${svgIcon(d)}<span>${label}</span></button>`).join('');
   }
+  // 실제 날씨와 앱의 순그 날짜(새벽 4시 경계)는 별개입니다. 국내 도시의 기상 일자는 자정에 바뀝니다.
+  let climate=null,climateRequest=null,climateVersion=0;
+  const koreanDate=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const clockHours=s=>Number(s.slice(11,13))+Number(s.slice(14,16))/60;
+  function skyInfo(){
+    const city=climate?.city||'', raw=climate?.data, day=raw?.daily, index=day?.time?.indexOf(koreanDate())??-1;
+    const fresh=raw?.current && Date.now()-Date.parse(climate.fetched)<90*60000;
+    const code=fresh?raw.current.weather_code:-1;
+    const wet=code>=95?'storm':code>=71&&code<=77||code===85||code===86?'snow':code>=51?'rain':code>=45?'fog':code>=2?'cloud':'clear';
+    const label=code<0?'연결 대기':code===3?'흐림':({storm:'뇌우',snow:'눈',rain:'비',fog:'안개',cloud:'구름',clear:'맑음'})[wet];
+    const rise=day?.sunrise?.[index],set=day?.sunset?.[index];
+    const valid=rise&&set&&Number.isFinite(clockHours(rise)+clockHours(set))&&clockHours(set)>clockHours(rise);
+    return {city,wet,label,fresh,rise:valid?clockHours(rise):6,set:valid?clockHours(set):18,
+      times:valid?'일출 '+rise.slice(11,16)+' · 일몰 '+set.slice(11,16):'기본 일출 06:00 · 일몰 18:00',
+      time:fresh?raw.current.time.slice(11,16):'',temp:fresh?Math.round(raw.current.temperature_2m)+'°':'',
+      clouds:fresh?Math.min(1,Math.max(0,raw.current.cloud_cover/100)):0};
+  }
+  async function getClimate(){
+    if(!live)return;
+    if(!climateRequest){
+      const version=climateVersion;
+      climateRequest=api('weather',{}).then(r=>{
+        if(version===climateVersion)climate={...r,data:r.forecast?JSON.parse(r.forecast):null};
+      }).catch(()=>{if(climate)climate.failed=true}).finally(()=>{if(version===climateVersion)climateRequest=null});
+    }
+    await climateRequest;
+  }
+  function describeSky(){
+    const i=skyInfo(),flag=document.querySelector('.weatherTag');
+    if(!flag)return;
+    flag.hidden=!i.city;
+    flag.textContent=i.city+' · '+(i.fresh?i.label+' '+i.temp+(climate.failed?' (이전)':''):'날씨 연결 대기');
+    flag.title=i.times+(i.time?' · '+i.time+' 기준':'')+' · Open-Meteo';
+  }
+  async function cityMenu(){
+    if(!live)return;
+    const list=document.querySelector('#cityChoice');
+    if(!list)return;
+    try{
+      const cfg=await api('weatherInfo',{});
+      list.innerHTML='<option value="">연동 안 함</option>'+cfg.cities.map(name=>'<option>'+esc(name)+'</option>').join('');
+      list.value=cfg.city;list.disabled=false;
+      const detail=document.querySelector('#skyDetail');
+      function explain(){
+        const i=skyInfo();
+        if(detail)detail.textContent=!list.value?'PC 시각만 사용 중':i.times+(i.time?' · '+i.time+' 기준 '+i.label+' '+i.temp:' · 날씨 연결 대기');
+      }
+      list.onchange=async()=>{
+        list.disabled=true;
+        try{
+          await api('weatherCity',{city:list.value});
+          climateVersion++;climate=null;climateRequest=null;
+          await getClimate();explain();
+        }catch{list.value=climate?.city||'';if(detail)detail.textContent='도시 변경 실패'}
+        finally{list.disabled=false}
+      };
+      await getClimate();explain();
+    }catch{list.disabled=true}
+  }
+  // 천문 시각을 연속 좌표로 변환합니다. 달은 야간 진행률을 표현하며 천문학적 월출·월몰은 아닙니다.
+  function lightRoom(el,h){
+    const info=skyInfo(),{rise,set,wet,clouds}=info;
+    const day=h>=rise&&h<set, phase=day?(h-rise)/(set-rise):((h-set+24)%24)/(24-set+rise);
+    const twilight=Math.min(Math.abs(h-rise),Math.abs(h-set));
+    const warm=Math.max(0,1-twilight/2)*(1-.6*clouds);
+    const night=Math.min(1,Math.max(0,.5+(day?-1:1)*twilight*.58));
+    const sky=(a,b,c)=>'rgb('+a.map((v,i)=>Math.round((v*(1-night)+b[i]*night)*(1-warm)+c[i]*warm)).join(' ')+')';
+    const values={bDay:(1-night)*(1-warm)*.23,bGold:warm*.4,bNight:night*(1-warm)*.14,
+      zenith:sky([108,185,255],[8,25,68],[144,97,156]),horizon:sky([255,252,234],[76,118,195],[255,168,86]),
+      shade:night*.06,glow:night*.12,spill:night*.05,rim:night*.06,stars:night,
+      value:1-clouds*.23,chroma:1-clouds*.35,dusk:warm*.45,mist:Math.min(.62,(1-night)*.28+clouds*.5),cloud:(-21+phase*78)+'%',
+      ox:10+phase*80+'%',oy:59-36*Math.sin(Math.PI*phase)+'%',orb:day?'#fff9bf':'radial-gradient(circle at 62% 24%,#d6ddf3 0 9%,transparent 11%),radial-gradient(circle at 32% 55%,#d3dcf2 0 15%,transparent 17%),radial-gradient(circle at 63% 70%,#d6dff8 0 8%,#fffef9 10%)',halo:day?'#ffe490':'#adc5ff',
+      nite:night,overcast:clouds,visibility:Math.max(.04,1-clouds)};
+    for(const [key,value] of Object.entries(values))el.style.setProperty('--'+key,value);
+    el.dataset.weather=wet;describeSky();
+    return {night,warm,phase,clouds,day};
+  }
+  // 부품 색을 조명 단계별로 한 번만 계산합니다. 렌더 루프에서 픽셀을 읽지 않습니다.
+  // RG는 카메라 기준 법선 X,Y, B는 역깊이입니다. 동일한 좌표의 낮/밤 부품을 혼합합니다.
+  const sheets=new Map();
+  let litKey='',litSheet=null;
+  function texture(url){
+    if(!sheets.has(url))sheets.set(url,new Promise((ok,no)=>{
+      const im=new Image();im.onload=()=>ok(im);im.onerror=()=>{sheets.delete(url);no(new Error(url))};im.src=url;
+    }));
+    return sheets.get(url);
+  }
+  async function relight(l){
+    const n=Math.round(l.night*32)/32,w=Math.round(l.warm*16)/16,x=Math.round((l.phase*2-1)*18)/18,c=Math.round(l.clouds*8)/8;
+    const key=[n,w,x,c].join('/');
+    if(litKey===key)return litSheet;
+    const base=await texture('poses/'+(n<.5?'day':'night')+'-parts.webp');
+    try{
+      const surface=document.createElement('canvas');surface.width=1024;surface.height=621;
+      const g=surface.getContext('2d',{willReadFrequently:true});
+      const pixels=im=>{g.clearRect(0,0,1024,621);g.drawImage(im,0,0,1024,621);return g.getImageData(0,0,1024,621)};
+      const normals=pixels(await texture('poses/field.webp')).data;
+      const other=n>0&&n<1?pixels(await texture('poses/'+(n<.5?'night':'day')+'-parts.webp')).data:null;
+      const img=pixels(base),d=img.data,alpha=Math.min(n,1-n);
+      for(let k=0;k<d.length;k+=4){
+        if(!d[k+3])continue;
+        if(other)for(let j=k;j<k+3;j++)d[j]+=(other[j]-d[j])*alpha;
+        const nx=normals[k]/127.5-1,ny=normals[k+1]/127.5-1,z=normals[k+2]/255;
+        const edge=Math.min(1,nx*nx+ny*ny),sky=Math.max(0,nx*x+ny*.56)*edge*(1-c*.82);
+        const lamp=Math.max(0,-nx*.84-ny*.4)*n*(.28+z*.72);
+        const screen=Math.max(0,-ny)*Math.max(0,z-.48)*n;
+        const gain=1+sky*.11+lamp*.13+screen*.22-c*.061;
+        d[k]=d[k]*gain+lamp*22+w*13;d[k+1]=d[k+1]*gain+sky*7-w*5;d[k+2]=d[k+2]*gain+sky*23-lamp*9-w*17;
+      }
+      g.putImageData(img,0,0);
+      const tex=await createImageBitmap(surface);litKey=key;litSheet=tex;return tex;
+    }catch{return base}
+  }
+
+  const buddyMode=()=>{try{return localStorage.getItem('minimini.companion')||'auto'}catch{return 'auto'}};
+  let unmountBuddy=()=>{}, lastWin=null, nativePaused=false;
+  // 최소화된 동안에는 다시 보일 때까지 폴링 자체를 멈춥니다. 창 복원 시에만 재연결합니다.
+  addEventListener('focus',()=>{
+    if(nativePaused && !document.hidden){
+      nativePaused=false;
+      if(view()==='today'&&st){ unmountBuddy();startBuddy(); }
+    }
+  });
+  // 분 단위 원장을 다시 읽지 않고 중복 제거된 24칸 집계만 봅니다. 미완료인
+  // 오늘은 제외하므로 앱을 자주 열거나 연속으로 측정해도 가중치가 중복되지 않습니다.
+  function buddyShift(stats,day){
+    let shift=0;
+    // 시각별 목표 이동량(분)입니다. 자정 양쪽을 같은 방향으로 과감히 연결하고
+    // 이른 아침에는 완만히 앞당깁니다. 낮 위주로 바뀌면 자연히 기본으로 돌아옵니다.
+    const targets=[180,225,240,240,210,120,-45,-90,-90,-75,-45,-15,
+      0,0,0,0,0,0,0,0,15,45,90,135];
+    for(let d=day-56;d<day;d++){
+      const bins=stats.hourly.get(d);
+      let seconds=0,total=0;
+      if(bins)for(let i=0;i<24;i++){
+        seconds+=bins[i];
+        total+=bins[i]*targets[(i+stats.startHour)%24];
+      }
+      // 45분 이상은 모두 같은 하루로 봅니다. 이전 성향을 92% 이상 유지하고
+      // 반대 시간대로 갑자기 옮겨도 하루 보정은 20분 이내로 제한합니다.
+      // 몇 초만 그린 날도 쉬는 날에 가깝게 감쇠시킵니다. 그렇지 않으면 작은
+      // 기록이 이전 성향을 55일간 붙잡다가 56일 창에서 한꺼번에 빠집니다.
+      const activity=Math.min(1,seconds/2700);
+      const target=seconds?total/seconds:0;
+      // 부호만 보고 가중치를 바꾸면 1초짜리 반대 기록에도 반응이 달라집니다.
+      // 실제 차이의 8%를 쓰되 56일 창에서 오래된 하루가 빠질 여유를 남깁니다.
+      const adjustment=Math.max(-18.8,Math.min(18.8,(target-shift)*.08));
+      shift+=activity*adjustment-(1-activity)*.05*shift;
+    }
+    return Math.round(shift);
+  }
+  function rhythmLabel(){
+    const shift=buddyShift(st,st.today),m=Math.abs(shift);
+    const time=[m>=60?Math.floor(m/60)+'시간':'',m%60?m%60+'분':''].filter(Boolean).join(' ');
+    return m?'기본보다 약 '+time+(shift>0?' 늦게 자고 일어나요':' 일찍 자고 일어나요'):'기본 생활 리듬을 유지하고 있어요';
+  }
+  // 하루 일정은 날짜와 누적 성향으로 복원합니다. 창을 닫아도 실제 시각에 해당하는
+  // 활동으로 돌아오며 백그라운드 타이머, 저장소, 별도 서버가 필요 없습니다.
+  function buddyRoutine(date,stats=st){
+    // 자정에 다음 날짜의 시드로 바꾸면 새벽까지 깨어 있던 미니미가 갑자기
+    // 잠듭니다. 생활일 경계를 04시로 잡고 00~03시는 전날의 24~27시로 계산합니다.
+    // 통합 계정과 PC 시간대가 달라도 설정 문구와 동일한 순그 날짜를 사용합니다.
+    // 집계 함수가 없는 독립 시뮬레이션만 로컬 시각으로 계산합니다.
+    const timestamp=date.getTime(),localMidnight=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate());
+    const day=stats.dayOf?stats.dayOf(timestamp/60000):localMidnight/86400000-(date.getHours()<4?1:0);
+    const shift=buddyShift(stats,day);
+    let seed=day;
+    function dice(){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      return seed/4294967296;
+    }
+    dice();dice();
+    // 구간 경계는 정수 밀리초로 맞춥니다. 재오픈 시에도 종료 시각이 밀리지 않습니다.
+    const elapsed=stats.startOfDay?timestamp-(stats.startOfDay(day)-stats.startHour*60)*60000:
+      timestamp-date.getTimezoneOffset()*60000-day*86400000;
+    const minute=elapsed/60000;
+    const wake=380+Math.floor(dice()*95)+shift,bed=1340+Math.floor(dice()*95)+shift;
+    const block=(kind,end)=>({kind,until:timestamp-elapsed+Math.round(end*60000),shift});
+    if(minute<wake)return block('sleep',wake);
+    if(minute>=bed)return block('sleep',1680);
+    // 일어난 직후와 잠들기 전에는 느리게 움직입니다. 낮잠은 오후에 하루 최대 한 번입니다.
+    // 매 구간마다 낮잠 확률을 누적하면 거의 매일 자게 되므로 하루에 한 번만 정합니다.
+    const napTime=dice()<.53?760+shift+dice()*170:Infinity;
+    let start=wake,kind='wake',napped=false;
+    while(start<bed){
+      const span=kind==='wake'?3+dice()*6:kind==='nap'?7+dice()*17:kind==='curious'?4+dice()*9:10+dice()*26;
+      const end=Math.min(bed,Math.round((start+span)*60000)/60000);
+      if(minute<end)return block(end===bed&&kind!=='nap'?'drowsy':kind,end);
+      start=end;
+      if(!napped&&start>=napTime){kind='nap';napped=true}
+      else if(kind==='nap')kind='wake';
+      else if(kind==='curious')kind=dice()<.82?'calm':'window';
+      else if(kind==='window')kind=dice()<.84?'calm':'curious';
+      else if(kind==='calm')kind=dice()<.32?'curious':dice()<.64?'window':'calm';
+      else kind=dice()<.7?'calm':'window';
+    }
+    return block('sleep',1680);
+  }
+  // 반응의 여운은 열린 탭 안에서만 유지합니다. 실제 기록과 측정 시간에는 쓰지 않습니다.
+  const buddyFeeling={happyUntil:0,awakeUntil:0,lastClick:0,lastAction:'',nextThought:0};
+  function startBuddy(){
+    const room=document.querySelector('.studio .room');
+    if(nativePaused || !room || typeof Image==='undefined'||document.hidden)return;
+    const button=room.querySelector('.buddy'),canvas=button.querySelector('canvas'),ctx=canvas.getContext('2d');
+    const mode=buddyMode(),animate=motion&&mode==='auto';
+    room.classList.remove('sleeping');
+    const now=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
+    let ended=false,timeout,poll,lightTimer,asset=null;
+    const current=selectedDay==null||selectedDay===st.today;
+    let counting=current&&live&&!!state.sense?.counting;
+
+    // 좌표는 640px 원본의 [시트 X,Y,너비,높이,원래 X,Y]입니다.
+    // 한 시트에 표정과 소품을 모두 넣어 눈을 감거나 펜을 들 때 재디코딩하지 않습니다.
+    const atlas={"day":{"body":[4,4,464,426,88,129],"hat":[476,4,356,224,189,56],"grip":[840,4,142,160,141,403],"pad":[4,438,408,132,116,502],"leaf1":[420,438,144,120,70,98],"leaf2":[572,438,144,119,426,98],"left":[724,438,118,113,133,410],"right":[850,438,119,113,388,410],"eyes":[4,578,166,39,237,316],"closed":[178,578,166,18,237,328]},"night":{"body":[4,4,464,426,88,129],"hat":[476,4,356,224,189,56],"grip":[840,4,142,160,141,403],"pad":[4,438,408,132,116,502],"leaf1":[420,438,144,120,70,98],"leaf2":[572,438,144,119,426,98],"left":[724,438,118,113,133,410],"right":[850,438,119,113,388,410],"eyes":[4,578,166,39,237,316],"closed":[178,578,166,18,237,328]}};
+    const tips=[[139.11, 279.04], [145.37, 274.67], [151.2, 271.47], [156.21, 270.3], [160.06, 271.47], [162.47, 274.67], [163.3, 279.04], [162.47, 283.41], [160.06, 286.61], [156.21, 287.78], [151.2, 286.61], [145.37, 283.41], [139.11, 279.04], [132.85, 274.67], [127.01, 271.47], [122.0, 270.3], [118.16, 271.47], [115.74, 274.67], [114.91, 279.04], [115.74, 283.41], [118.16, 286.61], [122.0, 287.78], [127.01, 286.61], [132.85, 283.41]];
+    let active='', parts=null, epoch=0, ticket=0, span=3000, handle=0;
+    const lens={peek:5100,tilt:3700,nod:4200,rub:2800,bounce:1700,pat:2300,hello:1300,cheer:1250,stretch:2080,draw:1700};
+    // 캔버스 해상도는 실제 표시 픽셀에 맞추되 원본보다 큰 버퍼는 만들지 않습니다.
+    function fit(){
+      const size=Math.min(640,Math.max(1,Math.round(button.getBoundingClientRect().width*devicePixelRatio)));
+      if(size!==canvas.width){canvas.width=canvas.height=size;ctx.imageSmoothingEnabled=true}
+    }
+    // 부품 시트는 직교 카메라로 렌더돼 있지만 매트는 소실점이 있는 원근 투시입니다.
+    // 매트의 뒤/앞 폭(약 590/730)과 깊이를 참고하여 판의 윗면을 원근 투영합니다.
+    // 조명이 바뀔 때만 재생성하므로 재생 중에는 기존과 같이 한 번만 그립니다.
+    const tablet=document.createElement('canvas');
+    tablet.width=460;tablet.height=120;
+    function projectTablet(sheet,[sx,sy,w,h]){
+      const g=tablet.getContext('2d');
+      g.clearRect(0,0,tablet.width,tablet.height);
+      const back=370,front=454,face=108;
+      // 뒤쪽 줄을 더 촘촘히 배치합니다. 정면 케이스 두께는 별도로 줄이고
+      // 세로 모서리는 곧게 유지합니다. 펜이 닿는 영역은 기존 640 좌표계에 둡니다.
+      for(let row=0;row<face;row++){
+        const t=(row+.5)/face,width=back+(front-back)*t;
+        const v=t*front/width;
+        g.drawImage(sheet,sx,sy+Math.floor(v*104),w,1,(tablet.width-width)/2,row,width,1);
+      }
+      g.drawImage(sheet,sx,sy+104,w,h-104,(tablet.width-front)/2,face,front,tablet.height-face);
+    }
+    // 베이크에 고정할 수 없는 접촉 그림자만 작은 투명 브러시로 합성합니다.
+    // 광량과 달리 손의 위치가 매번 달라지므로 정적인 배경에 그림자를 굽지 않습니다.
+    const occlusion=document.createElement('canvas');occlusion.width=occlusion.height=80;
+    const brush=occlusion.getContext('2d'),ink=brush.createRadialGradient(40,40,0,40,40,40);
+    ink.addColorStop(0,'#53202580');ink.addColorStop(1,'#53202500');brush.fillStyle=ink;brush.fillRect(0,0,80,80);
+    function contact(x,y,r,h,alpha){
+      ctx.globalAlpha=alpha;ctx.drawImage(occlusion,x-r,y-h,r*2,h*2);ctx.globalAlpha=1;
+    }
+    // 직전의 실제 표시 자세에서 다음 자세로 보간합니다. 클릭 연타나 펜 상태 변경 시에도
+    // 첫 프레임으로 되돌리지 않습니다. 같은 부품은 한 번만 그려 이중 잔상을 피합니다.
+    let pose=null,from=null,fade=0,penPhase=0,lightRevision=0,lastWeather=0;
+    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+    const thought=room.querySelector('.thought');
+    // 생활 구간과 그 안의 작은 행동은 길이가 다릅니다. 기다림을 사이에 두고
+    // 몸짓을 고르며 같은 몸짓을 연이어 고르지 않습니다. 잠든 동안에는 숨만 쉽니다.
+    const between=(lo,hi)=>lo+(hi-lo)*Math.random(),feeling=buddyFeeling;
+    let dayPlan,side=1,blinkAt=0,blinkMs=0,repeatBlink=false;
+    function mood(){
+      const t=Date.now();
+      if(!dayPlan||t>=dayPlan.until||t<dayPlan.checked){
+        dayPlan=buddyRoutine(new Date(t));dayPlan.checked=t;
+      }
+      const kind=t<feeling.happyUntil?'happy':t<feeling.awakeUntil?'wake':dayPlan.kind;
+      button.dataset.routine=kind;
+      return kind;
+    }
+    function nextIdle(previous){
+      const kind=mood(),t=Date.now(),wet=skyInfo().wet;
+      const asleep=kind==='sleep'||kind==='nap',lively=kind==='curious'||kind==='happy';
+      const weather={rain:'☔',snow:'❄️',storm:'⛈️',fog:'☁️'}[wet];
+      // 말풍선은 현재 하던 일에 맞춰 드물게 나옵니다. 반응을 연타해도 자동 말풍선이 끼지 않습니다.
+      if(!feeling.nextThought)feeling.nextThought=t+between(90000,270000);
+      if(t>=feeling.nextThought){
+        const symbol=asleep?'💤':kind==='happy'?'💗':kind==='wake'?'☕':kind==='drowsy'?'🥱':
+          weather||(kind==='window'?(now()>18?'🌙':'🌤️'):lively?'✨':'🌱');
+        emote(symbol);
+      }
+      if(asleep)return 'nap';
+      if(previous!=='rest'||Math.random()<(lively?.09:.26))return 'rest';
+      side=Math.random()<.5?-1:1;
+      let choices=kind==='wake'?['stretch','peek','rub']:kind==='drowsy'?['rub','nod','nod']:
+        kind==='window'?['peek','peek','tilt','nod','pat']:lively?['peek','tilt','bounce','pat','pat']:['tilt','nod','stretch','peek'];
+      if(weather&&kind!=='drowsy')choices.push('peek','peek');
+      const options=choices.filter(item=>item!==feeling.lastAction);
+      const action=options[Math.floor(Math.random()*options.length)];
+      feeling.lastAction=action;
+      return action;
+    }
+    function lengthOf(clip){
+      if(clip==='rest'||clip==='nap'){
+        const kind=mood();
+        const seconds=clip==='nap'?between(45,110):kind==='happy'||kind==='curious'?between(5,16):
+          kind==='window'?between(12,32):kind==='wake'?between(5,13):between(22,65);
+        return Math.max(500,Math.min(seconds*1000,dayPlan.until-Date.now()));
+      }
+      return lens[clip]*(clip==='draw'?1:between(.87,1.16));
+    }
+    // 눈 깜빡임은 동작 전환 없이 독립적으로 진행합니다. 드물게 두 번 연속 깜빡입니다.
+    function blinking(t){
+      if(!animate)return 0;
+      if(t>=blinkAt+blinkMs){
+        const twice=repeatBlink;
+        repeatBlink=!twice&&Math.random()<.13;
+        blinkAt=t+(twice?between(90,230):between(2800,10500));
+        blinkMs=between(235,385);
+      }
+      const u=(t-blinkAt)/blinkMs;
+      return smooth(Math.min(u,1-u)*3);
+    }
+
+    function emote(symbol){
+      if(!animate||!symbol||!thought||button.hidden)return;
+      thought.textContent=symbol;
+      thought.getAnimations().forEach(animation=>animation.cancel());
+      thought.animate([{opacity:0,transform:'translateY(7px) scale(.7)'},{opacity:1,transform:'translateY(0) scale(1)',offset:.14},{opacity:1,offset:.75},{opacity:0,transform:'translateY(-5px)'}],{duration:2050,easing:'ease-out'});
+      feeling.nextThought=Date.now()+between(180000,540000);
+    }
+    function paint(clip,phase){
+      if(!parts||!asset||ended)return;
+      const a=Math.sin(phase*2*Math.PI),v=(1-Math.cos(phase*2*Math.PI))/2;
+      const draw=clip==='draw',nap=clip==='nap',joy=clip==='cheer',wave=clip==='hello',stretch=clip==='stretch';
+      // 호흡은 동작마다 초기화하지 않습니다. 낮잠 중에도 가슴, 모자와 잎만 천천히 움직입니다.
+      const time=animate?performance.now():0;
+      const breath=Math.sin(time/(nap?940:660)+.38*Math.sin(time/2210));
+      const hold=smooth(phase*5)*smooth((1-phase)*5);
+      const peek=clip==='peek'?hold:0,tilt=clip==='tilt'?hold:0,nod=clip==='nod'?v:0;
+      const rub=clip==='rub'?hold:0,tap=clip==='pat'?v*(1-Math.cos(phase*Math.PI*6))/2:0;
+      const skip=clip==='bounce'?v*(1-Math.cos(phase*Math.PI*4))/2:0;
+      const air=(joy||stretch)?v:0,bob=joy?-31*v:-30*skip,lift=bob-3*breath-135*air;
+      const shut=nap?1:Math.max(blinking(time),joy||stretch?smooth((v-.45)*4):smooth((nod-.35)*3),rub);
+      const target={y:bob+(nap?27:draw?13:0)+nod*18-peek*13,tilt:wave?-.12*v:draw ? .028*a:nap ? .07+.012*breath:side*(.105*peek+.17*tilt)-.08*rub,
+        breath:draw?0:.018*breath,sway:.068*breath+(joy ? .25*v:0)+.14*skip,hat:.019*breath-.05*side*tilt,
+        gaze:side*(peek*18+tilt*7),look:nod*8-peek*13,shut,air,wave:wave?v:0,pen:draw?1:0,
+        lx:-50*air+69*rub,ly:lift-rub*(114+9*Math.sin(phase*8*Math.PI)),la:-.4*air+.28*rub,
+        rx:50*air+(wave?74*v:0),ry:draw?4:lift-(wave?139*v:0)-42*tap,ra:wave ? .53*v*Math.sin(phase*6*Math.PI):.4*air+.17*tap};
+      const t=fade?smooth((performance.now()-epoch)/fade):1;
+      if(from&&t<1)for(const key in target)target[key]=from[key]+(target[key]-from[key])*t;
+      pose=target;
+      if(draw)penPhase=phase;
+      const size=canvas.width;
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,size,size);ctx.scale(size/640,size/640);
+      function piece(key,x=0,y=0,angle=0,opacity=1,syScale=1){
+        if(opacity<.001)return;
+        const [sx,sy,w,h,l,top]=parts[key];
+        ctx.save();ctx.globalAlpha=opacity;
+        ctx.translate(l+x+w/2,top+y+h/2);ctx.rotate(angle);ctx.scale(1,syScale);
+        ctx.drawImage(asset,sx,sy,w,h,-w/2,-h/2,w,h);ctx.restore();
+      }
+      ctx.save();ctx.translate(320,510+pose.y);ctx.rotate(pose.tilt);ctx.scale(1,1+pose.breath);ctx.translate(-320,-510);
+      piece('leaf1',0,0,-pose.sway);piece('leaf2',0,0,pose.sway);
+      piece('body');piece('hat',0,0,pose.hat);
+      piece('eyes',pose.gaze,pose.look,0,1-pose.shut,1-.84*pose.shut);piece('closed',pose.gaze,pose.look,0,pose.shut);
+      ctx.restore();
+      contact(320,618,300,24,.85);
+      ctx.drawImage(tablet,320-tablet.width/2,parts.pad[5]);
+      contact(442,516,79,19,.86*(1-pose.air)*(1-pose.wave));
+      const pos=penPhase*tips.length;
+      function point(step){
+        const i=Math.floor(step),k=step-i,j=(i+tips.length)%tips.length;
+        return tips[j].map((value,d)=>2*(value*(1-k)+tips[(j+1)%tips.length][d]*k));
+      }
+      const [x,y]=point(pos),p=pose.pen;
+      // 빈손과 펜을 쥔 손의 손바닥 중심을 일치시킨 다음, 작은 호를 따라 들어 올립니다.
+      const dx=x-2*tips[0][0],dy=y-2*tips[0][1],lx=pose.lx*(1-p)+(dx+27)*p,ly=pose.ly*(1-p)+(dy+32)*p-35*Math.sin(p*Math.PI);
+      contact(197+lx,516+32*p,79,19,.8*(1-pose.air)*(1-.5*p));
+      if(p>.01){
+        ctx.lineCap='round';ctx.strokeStyle='#ed615a';ctx.lineWidth=5;
+        for(let k=13;k>0;k--){
+          ctx.globalAlpha=(14-k)/15*smooth((p-.82)/.18);ctx.beginPath();ctx.moveTo(...point(pos-k));ctx.lineTo(...point(pos-k+1));ctx.stroke();
+        }
+        ctx.globalAlpha=1;contact(x,y,12,5,.8*p);
+      }
+      piece('left',lx,ly,pose.la,1-p);piece('grip',lx-27,ly-32,pose.la,p);
+      piece('right',pose.rx,pose.ry,pose.ra);
+    }
+    function halt(){clearTimeout(timeout);cancelAnimationFrame(handle)}
+    function play(clip){
+      if(ended||mode==='off')return;
+      halt();from=pose;fade=animate&&from?(active==='draw'||clip==='draw'?360:active==='nap'||clip==='nap'?430:240):0;
+      active=clip;button.dataset.pose=clip;
+      span=lengthOf(clip);
+      if(clip==='hello'||clip==='cheer'||(clip==='draw'&&from))
+        emote(({hello:'👋',cheer:'💖',draw:'✍️'})[clip]);
+      const id=++ticket;
+      function begin(){
+        if(id!==ticket||ended)return;
+        epoch=performance.now();
+        let last=-1;
+        function tick(){
+          if(id!==ticket||ended)return;
+          const ms=performance.now()-epoch;
+          if(ms>=span&&clip!=='draw'){
+            if(counting)return play('draw');
+            return play(nextIdle(clip));
+          }
+          const fps=ms<fade?24:clip==='nap'?8:clip==='rest'?12:24;
+          const frame=Math.floor(ms*fps/1000);
+          if(frame!==last){last=frame;paint(clip,animate?(ms%span)/span:0)}
+          if(animate)timeout=setTimeout(()=>{handle=requestAnimationFrame(tick)},Math.max(0,(frame+1)*1000/fps-ms-9));
+        }
+        fit();tick();
+      }
+      if(asset)begin();
+      else updateLight();
+    }
+    async function updateLight(){
+      const rev=++lightRevision;
+      if(live&&Date.now()-lastWeather>=60000){
+        lastWeather=Date.now();
+        getClimate().then(()=>{if(!ended)updateLight()});
+      }
+      const l=lightRoom(room,now());
+      if(mode==='off')return;
+      try{
+        const sheet=await relight(l);
+        if(ended||rev!==lightRevision)return;
+        parts=atlas[l.night<.5?'day':'night'];
+        if(sheet!==asset)projectTablet(sheet,parts.pad);
+        asset=sheet;
+        if(!pose&&active)play(active);
+        else if(!animate)paint(active,0);
+      }catch{if(!ended)button.hidden=true}
+    }
+
+    const resize=new ResizeObserver(()=>{
+      if(ended||!parts)return;
+      fit();paint(active,animate?((performance.now()-epoch)%span)/span:0);
+    });
+    resize.observe(button);
+
+    // 숨김 모드에서도 방의 시각은 갱신합니다. 반복 작업은 홈을 떠날 때 전부 해제합니다.
+    lightTimer=setInterval(updateLight,60000);
+    // render()는 방과 애니메이션을 재사용하지만 측정 표시와 통계 객체는 교체합니다.
+    // 로컬 기록으로 먼저 시작한 경우 통합 기록 도착 직후 수면 계획도 다시 맞춥니다.
+    // 변동이 없으면 진행 중인 표정과 동작 타이머는 건드리지 않습니다.
+    function syncLamp(){
+      const lamp=room.closest('.page')?.querySelector('.measureFlag');
+      if(lamp&&!button.hidden)lamp.hidden=!counting;
+    }
+    function syncRoom(){
+      syncLamp();
+      if(!animate||!dayPlan||dayPlan.shift===buddyShift(st,st.today))return;
+      dayPlan=null;
+      if(counting||!['rest','nap'].includes(active))return;
+      play(nextIdle('sync'));
+    }
+    room.addEventListener('statsupdated',syncRoom);
+    const achievement=()=>{
+      if(!animate)return;
+      feeling.happyUntil=Date.now()+between(120000,300000);
+      if(counting)emote('🏆');else play('cheer');
+    };
+    room.addEventListener('achieved',achievement);
+    unmountBuddy=()=>{
+      room.removeEventListener('statsupdated',syncRoom);
+      room.removeEventListener('achieved',achievement);
+      ended=true;ticket++;halt();resize.disconnect();clearTimeout(poll);clearInterval(lightTimer);
+      room.classList.add('sleeping');
+      asset=null;button.onclick=null;
+    };
+    button.hidden=mode==='off';
+    if(button.hidden){updateLight();return}
+    button.disabled=!animate;
+    button.onclick=()=>{
+      if(counting||!animate)return;
+      const t=Date.now(),again=t-feeling.lastClick<15000;
+      feeling.lastClick=t;
+      if(active==='nap'){
+        feeling.awakeUntil=t+between(45000,120000);
+        play('rub');emote('🥱');return;
+      }
+      feeling.happyUntil=t+between(45000,150000);
+      play(!again?'hello':Math.random()<.5?'cheer':'bounce');
+    };
+    const won=current&&st.todaySec>=st.dailyGoal;
+    const celebrate=won&&lastWin===false;
+    if(current)lastWin=won;
+    play(counting?'draw':celebrate&&animate?'cheer':animate?nextIdle('start'):'rest');
+    // 측정 시작/종료만 확인하는 로컬 요청. 원장 전체와 통합 기록은 기존 주기로만 불러옵니다.
+    async function sense(){
+      if(ended)return;
+      let delay=2500;
+      try{
+        const result=await api('counting');
+        if(ended)return;
+        if(result.paused){nativePaused=true;unmountBuddy();return}
+        if(counting!==result.counting){
+          counting=result.counting;
+          if(!counting&&animate)feeling.awakeUntil=Date.now()+between(30000,85000);
+          play(counting?'draw':'rest');
+        }
+        syncLamp();
+      }catch{delay=12000}
+      if(!ended)poll=setTimeout(sense,delay);
+    }
+    if(live&&current)poll=setTimeout(sense,2500);
+  }
+  document.addEventListener('visibilitychange',()=>{unmountBuddy();if(!document.hidden)nativePaused=false;if(!document.hidden&&view()==='today'&&st)startBuddy()});
+
+
   function render() {
     if (!st) return;
+    // 같은 날짜의 통계 갱신에는 기존 room 노드를 재사용합니다. 캔버스와 동작 타이머를 보존합니다.
+    const key=String(selectedDay??st.today);
+    const oldRoom=document.querySelector('.studio .room');
+    const reuse=view()==='today' && typeof Image!=='undefined' && oldRoom?.dataset.key===key && !document.hidden && !nativePaused;
+    if(!reuse)unmountBuddy();
     nav();
     const main = document.getElementById('main'), cur = view();
     const status = live && (group || syncError) ? `<div class="note">${syncError ? (group ? '동기화 실패 · 마지막 통합 기록 기준' : '동기화 실패 · 이 PC 기록만 표시') : '통합 기록 · ' + group.devices.length + '대'}</div>` : '';
     main.innerHTML = `<div class="page">${status}${({ today, records, stats, badges, friends, settings })[cur]()}${phone ? `<div class="appver">MiniMini ${WEB_VERSION} · PC ${esc(state.version || '?')}</div>` : ''}</div>`;
     after[cur] && after[cur]();
+    if(cur==='today'&&typeof Image!=='undefined'){
+      const slot=main.querySelector('.studio .room');
+      if(reuse){
+        slot.replaceWith(oldRoom);
+        oldRoom.dispatchEvent(new Event('statsupdated'));
+        if(selectedDay==null||selectedDay===st.today){
+          if(st.todaySec>=st.dailyGoal&&lastWin===false)oldRoom.dispatchEvent(new Event('achieved'));
+          lastWin=st.todaySec>=st.dailyGoal;
+        }
+      }else{slot.dataset.key=key;startBuddy()}
+      describeSky();
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => {
       main.querySelectorAll('.ring').forEach(r => r.classList.add('go'));
       main.querySelectorAll('.meter i[data-w]').forEach(i => i.style.width = i.dataset.w);
@@ -533,11 +1349,12 @@
     const award = ev.target.closest('[data-award]');
     const items = award ? [recent[award.dataset.award]] : recent;
     info.innerHTML = `<h1 id="friend-title">${esc(f.nick)} · ${award ? '업적' : 'Lv. ' + f.level}</h1>
+      <div class="friend-body">
       ${award ? '' : `<p>오늘 ${hm(day)} / ${hm(goal)}</p><p>이번 주 ${hm(wk.sec)} · ${wk.days} / ${wk.goal}일</p>
         <p>연속 ${f.streak || 0}주 · 누적 ${hrs(f.total)}</p><h2>최근 업적</h2>`}
       ${items.map(x => `<article><div>${B.svg(x.def, { earned: true, count: x.n, tier: x.stack, size: award ? 96 : 60, anim: motion })}</div>
         <div><b>${esc(x.def.name)}</b><p>${esc(x.def.desc)}</p><div class="sub">최초 달성 ${esc(x.date || '날짜 미상')} · 총 ${x.n || 1}회</div></div></article>`).join('') || '<p>아직 업적이 없습니다</p>'}
-      <form method="dialog"><button class="btn">닫기</button></form>`;
+      </div><form method="dialog"><button class="btn">닫기</button></form>`;
     info.showModal();
     info.scrollTop = 0;
   });
@@ -571,31 +1388,107 @@
       + `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--raise)" stroke-width="${stroke}"/>`
       + `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#lvg)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
   }
+  // 선택하지 않은 동안에는 새벽 4시가 지나면 자동으로 새 날짜를 따라갑니다.
+  // 날짜는 원장과 동일한 정수 인덱스로 보관해 PC와 통합 그룹의 시차가 있어도 흔들리지 않습니다.
+  let selectedDay = null;
+  const duration = s => s > 0 && s < 60 ? s + '초' : hm(s);
+  // 원장의 합계만 사용합니다. 실제 펜 움직임이나 창 제목을 추가로 읽지 않습니다.
+  // 연속 기록과 비교할 날이 부족할 때는 순위나 추세를 추정하지 않습니다.
+  let factIndex = 0;
+  function localFacts(di, day, goal, peakText) {
+    const facts = [peakText];
+    const week = Array.from({length:7}, (_,n) => st.days.get(di-n)?.sec || 0);
+    const active = week.filter(s => s > 0);
+    if (day.sec >= goal) facts.push('하루 목표를 채웠어요');
+    if (day.sec && day.sec < goal) facts.push('목표까지 ' + duration(goal-day.sec) + ' 남았어요');
+    if (active.length >= 3 && day.sec > Math.max(...week.slice(1))) facts.push('최근 7일 중 가장 많이 그렸어요');
+    if (active.length) facts.push('최근 7일 중 ' + active.length + '일 그렸어요');
+    if (day.sessions >= 2) facts.push('몰입을 ' + num(day.sessions) + '번 시작했어요');
+    return facts;
+  }
+  function studio() {
+    const di = Math.min(selectedDay ?? st.today, st.today), current = di === st.today;
+    const date = st.dateOf(di), day = st.days.get(di) || {sec:0, k:0, sessions:0, longest:0};
+    const goal = st.dailyAt(di), pct = Math.round(day.sec / goal * 100);
+    const delta = day.sec - (st.days.get(di - 1)?.sec || 0);
+    const comparison = !st.days.has(di-1) ? '하루 목표 ' + hm(goal)
+      : !delta ? '전날과 같아요' : (delta > 0 ? '↗ ' : '↘ ') + (current ? '어제보다 ' : '전날보다 ') + duration(Math.abs(delta)) + (delta > 0 ? ' 증가' : ' 감소');
+    // 시간당 그릴 수 있는 최대 60분을 고정 축으로 씁니다. 기록이 없는 시간에는 막대를 그리지 않습니다.
+    const hours = st.hourly.get(di) || new Uint16Array(24), peak = Math.max(...hours);
+    const clock = i => (i + st.startHour) % 24;
+    const high = clock(hours.indexOf(peak));
+    const insight = !peak ? '아직 기록이 없어요' : peak < 300 ? '총 ' + duration(day.sec) + ' 그렸어요'
+      : (high < 12 ? '오전 ' : '오후 ') + (high % 12 || 12) + '시에 가장 많이 그렸어요';
+    const facts = localFacts(di,day,goal,insight);
+    let last = null;
+    if (!peak) for (const [key,entry] of st.days) if (key < di && entry.sec > 0) last = key;
+    const empty = peak ? '' : last !== null
+      ? `<button class="blankplot" data-day="${last}">최근 그린 날 보기 · ${dstr(last,false)} ›</button>`
+      : '<span class="blankplot">그린 시간이 여기에 쌓여요</span>';
+    const bars = Array.from(hours, (sec,i) => {
+      const tip = (clock(i) < st.startHour ? '다음 날 ' : '') + clock(i) + '시 · ' + duration(sec);
+      return `<div data-tip="${tip}" aria-label="${tip}" role="img"><i class="${sec === peak ? 'peak' : ''}" style="height:${sec/36}%;min-height:${sec?2:0}px"></i></div>`;
+    }).join('');
+    const labels = Array.from({length:7}, (_,i) => '<span>' + String(clock(i*4)).padStart(2,'0') + '</span>').join('');
+    const item = (label,val,path) => `<div class="inkrow">${svgIcon(path)}${label}<b>${val}</b></div>`;
+    const stamp = (date.getUTCFullYear() !== st.dateOf(st.today).getUTCFullYear() ? date.getUTCFullYear() + '년 ' : '') + (date.getUTCMonth()+1)+'월 '+date.getUTCDate()+'일 '+WD[date.getUTCDay()]+'요일';
+    return `<div class="dayline"><div class="daypick">
+      <button data-shift="-1" aria-label="전날">‹</button><button data-shift="0" title="오늘로 돌아가기">${stamp}</button><button data-shift="1" aria-label="다음 날" ${current?'disabled':''}>›</button></div>
+      ${!current?'<button data-shift="0">오늘로</button>':''}
+      ${current && (live||state.sense) ? `<span class="measureFlag" ${state.sense?.counting?'':'hidden'}><i class="live"></i>측정 중</span>`:''}
+      <span class='weatherTag' hidden></span>
+      ${state.phone ? '<small>PC 기록 · '+ago(Math.max(0,Date.now()/1000-state.at))+'</small>' : ''}</div>
+      <section class="studio">
+        <div class="attic"><div class="summary"><h1>${current?'오늘':'이날'} 그린 시간</h1>
+        <div class="count">${duration(day.sec).replace(/(시간|분|초)/g,'<small>$1</small>')}</div>
+        <span class="petal">${comparison}</span></div><div class="room">
+          <div class="loft" aria-hidden="true"><div class="wall"></div><div class="midnightWall"></div><div class="light"></div><i class="bounce morning"></i><i class="bounce evening"></i><i class="bounce midnight"></i>
+          <div class="windowSky"><i class="orb"></i><i class="cloud"></i><i class="haze"></i><i class="precip"></i></div><i class="bulb"></i><i class="starLamp"></i></div>
+          <button class="buddy" aria-label="미니미와 인사하기"><canvas width="320" height="320"></canvas><span class="thought" aria-hidden="true"></span></button></div></div>
+        <div class="paper timeline"><div class="inkhead"><h2>시간대별 활동</h2><button class="petal fact" data-fact title="다음 이야기" ${facts.length===1?'disabled':''}>✦ ${facts[factIndex%facts.length]}${facts.length>1?'  ›':''}</button></div>
+          <div class="plot"><div class="scale"><span>60분</span><span>30분</span><span>0</span></div><div class="columns24">${bars}${empty}</div></div>
+          <div class="ticks">${labels}</div></div>
+        <div class="paper logbook"><div class="inkhead"><h2>작업 기록</h2><button data-go="records">기록 보기 ›</button></div>
+          <div class="inkrow"><strong>하루 목표</strong><b>${duration(day.sec)} / ${hm(goal)} · ${pct}%</b></div>
+          <div class="track"><i style="width:${Math.min(100,pct)}%"></i></div>
+          ${item('가장 긴 몰입',duration(day.longest),'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}
+          ${item('몰입 횟수',num(day.sessions)+'회','<path d="M2 12h5l3-8 4 16 3-8h5"/>')}
+          ${item('캔버스 변경',num(day.k)+'회','<path d="M4 16L16 4l4 4L8 20H4zM14 6l4 4"/>')}
+        </div>
+      </section>`;
+  }
+
+
   function today() {
-    const p = st.todaySec / st.dailyGoal, td = st.dateOf(st.today);
-    const cells = st.week.cells.map(c => `<i class="${c.drawn ? 'on' : c.future ? 'fut' : ''}${c.di === st.today ? ' today' : ''}" data-tip="${dstr(c.di)} · ${hm(c.sec)}"></i>`).join('') + '월화수목금토일'.split('').map(d => `<span>${d}</span>`).join('');
+    // 과거에도 아래 두 줄을 유지해야 남는 높이가 다락방과 그래프에 배분되지 않습니다.
+    // 달성 링과 기간 카드는 선택 날짜 기준이고 레벨과 최근 업적은 현재 계정 상태입니다.
+    const di = Math.min(selectedDay ?? st.today, st.today), td = st.dateOf(di);
+    const goal = st.dailyAt(di), p = (st.days.get(di)?.sec || 0) / goal;
+    const period = di === st.today ? st : st.periodAt(di);
+    const cells = period.week.cells.map(c => `<i class="${c.drawn ? 'on' : c.future ? 'fut' : ''}${c.di === di ? ' today' : ''}" data-tip="${dstr(c.di)} · ${hm(c.sec)}"></i>`).join('') + '월화수목금토일'.split('').map(d => `<span>${d}</span>`).join('');
     const d = st.pace.delta;
     const pace = st.todaySec === 0 && st.pace.avg < 60 ? '' : d >= 60 ? `평소 이 시각보다 <b>${hm(d)}</b> 앞섰습니다` : d <= -60 ? `평소 이 시각보다 <b>${hm(-d)}</b> 적습니다` : '평소 이 시각과 비슷합니다';
     const curWk = Math.floor((st.today + 3) / 7), streak = res.summary.lastGoalWeek != null && res.summary.lastGoalWeek >= curWk - 1 ? res.summary.streak : 0;
     const todayPts = res.points.byDay.get(st.today) || 0, L = res.level;
     const seen = new Set(), recent = [];
     for (let i = res.events.length - 1; i >= 0 && recent.length < 6; i--) { const e = res.events[i]; if (!seen.has(e.id)) { seen.add(e.id); recent.push(e); } }
-    return `<h1>${td.getUTCMonth() + 1}월 ${td.getUTCDate()}일 ${WD[td.getUTCDay()]}요일${state.sense && state.sense.counting ? '<i class="live" title="재는 중"></i>' : ''}${state.phone ? `<span class="sub">PC 기록 · ${ago(Math.max(0, Date.now() / 1000 - state.at))}</span>` : ''}</h1>
+    const top = studio();
+    return `${top}
       <section class="hero">
-        <div class="ring-wrap" style="position:relative">${ring(p)}<div class="ringtxt"><b>${hm(st.todaySec)}</b><span>/ ${hm(st.dailyGoal)}</span>${p >= 1 ? `<em>${p >= 2 ? Math.floor(p * 10) / 10 + '배' : '링 달성'}</em>` : ''}</div></div>
+        <div class="ring-wrap" style="position:relative">${ring(p)}<div class="ringtxt"><b>${Math.round(p*100)}%</b><span>/ ${hm(goal)}</span>${p >= 1 ? `<em>${p >= 2 ? Math.floor(p * 10) / 10 + '배' : '링 달성'}</em>` : ''}</div></div>
         <div class="cards">
-          <div class="card stat"><div class="row"><span class="lbl">이번 주</span><span class="val">${st.week.days} / ${st.week.goal}일 <span class="sub">· ${hrs(st.week.sec)}</span></span></div><div class="dots">${cells}</div></div>
-          <div class="card stat"><div class="row"><span class="lbl">${td.getUTCMonth() + 1}월</span><span class="val">${hrs(st.month.sec)} <span class="sub">/ ${hrs(st.month.goal)}</span></span></div>${meter(st.month.sec / st.month.goal)}</div>
-          <div class="card stat"><div class="row"><span class="lbl">${st.year.key}년</span><span class="val">${hrs(st.year.sec)} <span class="sub">/ ${hrs(st.year.goal)}</span></span></div>${meter(st.year.sec / st.year.goal)}</div>
+          <div class="card stat"><div class="row"><span class="lbl">${di === st.today ? '이번 주' : '해당 주'}</span><span class="val">${period.week.days} / ${period.week.goal}일 <span class="sub">· ${hrs(period.week.sec)}</span></span></div><div class="dots">${cells}</div></div>
+          <div class="card stat"><div class="row"><span class="lbl">${td.getUTCMonth() + 1}월</span><span class="val">${hrs(period.month.sec)} <span class="sub">/ ${hrs(period.month.goal)}</span></span></div>${meter(period.month.sec / period.month.goal)}</div>
+          <div class="card stat"><div class="row"><span class="lbl">${period.year.key}년</span><span class="val">${hrs(period.year.sec)} <span class="sub">/ ${hrs(period.year.goal)}</span></span></div>${meter(period.year.sec / period.year.goal)}</div>
         </div>
       </section>
-      <div class="pace">${pace}</div>
+      <section class="ribbon">
       <section class="row2">
-        <div class="card lv"><div class="num">${levelRing(66, 7)}<b>${L.level}</b></div><div><div class="big">${num(res.points.total)}<span>점</span></div><div class="title">${L.title}</div><div class="sub">오늘 +${num(todayPts)}점 · 다음 레벨까지 ${num(L.to - res.points.total)}점</div></div></div>
+        <div class="card lv"><div class="num">${levelRing(66, 7)}<b>${L.level}</b></div><div><div class="big">${num(res.points.total)}<span>점</span></div><div class="title">${L.title}</div><div class="sub">오늘 +${num(todayPts)}점 · 다음 레벨까지 ${num(L.to - res.points.total)}점</div><div class="pace">${pace}</div></div></div>
         <div class="card"><div class="lbl">주간 목표 연속</div><div class="big" style="margin-top:6px">${streak}<span>주</span></div></div>
       </section>
-      <h2>최근 업적</h2>
-      ${recent.length ? `<div class="recent">${recent.map(e => badgeCard(res.defs.get(e.id), 76)).join('')}</div>` : '<div class="empty">아직 업적이 없습니다</div>'}`;
+      <div class="awards"><h2>최근 업적</h2>
+      ${recent.length ? `<div class="recent">${recent.map(e => badgeCard(res.defs.get(e.id), 76, false, false)).join('')}</div>` : '<div class="empty">아직 업적이 없습니다</div>'}</div></section>`;
   }
   after.today = () => bindBadges();
 
@@ -625,7 +1518,7 @@
   function records() {
     const y = recYear, list = [...st.days.values()].filter(d => d.sec > 0 && st.dateOf(d.di).getUTCFullYear() === y).sort((a, b) => b.di - a.di);
     const ySec = list.reduce((s, d) => s + d.sec, 0), drawn = list.filter(d => d.sec >= A.OPT.drawDayMin * 60).length;
-    const rows = list.slice(0, recLimit).map(d => `<tr><td>${dstr(d.di)}</td><td class="r">${hm(d.sec)}</td><td class="r">${hm(d.longest)}</td><td class="r">${d.sessions}</td><td class="r">${num(res.points.byDay.get(d.di) || 0)}</td><td class="r">${d.ring ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${RING[2]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="링 달성"><path d="M5 12.5l4.5 4.5L19 7"/></svg>` : ''}</td></tr>`).join('');
+    const rows = list.slice(0, recLimit).map(d => `<tr><td><button class="daylink" data-day="${d.di}">${dstr(d.di)}</button></td><td class="r">${hm(d.sec)}</td><td class="r">${hm(d.longest)}</td><td class="r">${d.sessions}</td><td class="r">${num(res.points.byDay.get(d.di) || 0)}</td><td class="r">${d.ring ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${RING[2]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="링 달성"><path d="M5 12.5l4.5 4.5L19 7"/></svg>` : ''}</td></tr>`).join('');
     return `<h1>기록 ${yearPicker(y, st.firstYear, st.year.key, 'rec')}</h1>
       <div class="card">${heatmap(y)}</div>
       <div class="sub" style="margin-top:10px">${hrs(ySec)} · 그린 날 ${drawn}일</div>
@@ -690,9 +1583,11 @@
   }
 
   // ── 업적 ──
-  function badgeCard(def, size, forceOn) {
+  // 작은 최근 업적 6개는 상시 그라데이션 회전을 중단합니다.
+  // 포인터 기울이기, 클릭 확대와 업적 탭의 원래 애니메이션은 유지합니다.
+  function badgeCard(def, size, forceOn, continuous=true) {
     const e = res.earned.get(def.id), on = forceOn || !!e;
-    return `<button class="b${on ? '' : ' off'}" data-badge="${def.id}"><div class="tilt"><div>${B.svg(def, { earned: on, count: e ? e.n : 0, tier: e ? e.stack : 0, size, anim: motion })}</div></div><div class="n">${def.name}</div><div class="d">${def.desc}</div>${e ? `<div class="t">${mdate(e.first)}${e.n > 1 ? ` · ${e.n}번` : ''}</div>` : ''}</button>`;
+    return `<button class="b${on ? '' : ' off'}" aria-label="${esc(def.name)}" title="${esc(def.name)}" data-badge="${def.id}"><div class="tilt"><div>${B.svg(def, { earned: on, count: e ? e.n : 0, tier: e ? e.stack : 0, size, anim: motion && continuous })}</div></div><div class="n">${def.name}</div><div class="d">${def.desc}</div>${e ? `<div class="t">${mdate(e.first)}${e.n > 1 ? ` · ${e.n}번` : ''}</div>` : ''}</button>`;
   }
   // 달 배지는 처음 그린 달(아직 없으면 이번 달)부터 보여 줍니다. 그 전 달은 얻을 길이 없습니다.
   const catalogNow = () => A.catalog(badgeYear, res, { fromMonth: res.summary.firstMonth != null ? res.summary.firstMonth : st.month.key });
@@ -871,6 +1766,10 @@
       ${shareRows()}
       <h2>화면</h2>
       <div class="card"><div class="themes">${THEMES.map(([id, name, a, b, c]) => `<button class="theme-opt${id === themeChoice ? ' on' : ''}" data-pick-theme="${id}" aria-pressed="${id === themeChoice}" style="--a:${a};--b:${b};--c:${c}"><span class="sw"></span>${name}</button>`).join('')}</div></div>
+      <label class="card buddy-mode">다락방 캐릭터<select id="buddyChoice">${[['auto','자동 동작'],['still','정지 화면'],['off','숨기기']].map(([id,label])=>`<option value="${id}" ${buddyMode()===id?'selected':''}>${label}</option>`).join('')}</select></label>
+      <div class="climateInfo" id="buddyRhythm">최근 8주 순그 기준 · ${rhythmLabel()}</div>
+      ${live?`<label class="card buddy-mode">날씨 · 일출과 일몰<select disabled id="cityChoice"><option>불러오는 중</option></select></label>
+      <div class="climateInfo"><span id="skyDetail"></span><br>선택한 도시의 대표 좌표로 <a target="_blank" rel="noreferrer" href="https://open-meteo.com/">Open-Meteo</a> 날씨를 조회합니다. 도시 선택은 이 PC에만 저장됩니다.</div>`:''}
       <h2>일반</h2>
       <div class="card"><label class="switch"><span>윈도우 시작 시 실행</span><input type="checkbox" id="auto" ${state.autostart ? 'checked' : ''} ${dis}><i></i></label></div>
       <h2>업데이트</h2>
@@ -881,6 +1780,8 @@
       <div class="card line"><span class="grow ${ledger.ok ? '' : 'note warn'}">${ledger.ok ? '기록 정상' : `기록 ${ledger.brokenAt + 1}번째 줄부터 오류`}</span><button class="btn" data-open="data" ${dis}>데이터 폴더 열기</button></div>`;
   }
   after.settings = () => {
+    if(typeof Image!=='undefined')cityMenu();
+    document.getElementById('buddyChoice').onchange=ev=>{try{localStorage.setItem('minimini.companion',ev.target.value)}catch{}};
     const base = Object.assign({}, draft);
     const paint = () => {
       document.querySelectorAll('.step').forEach(el => {
@@ -992,9 +1893,35 @@
 
   // ── 공통 이벤트 ──
   document.addEventListener('click', async ev => {
+    const jump = ev.target.closest('[data-day]');
+    if (jump) {
+      const di = Number(jump.dataset.day);
+      selectedDay = di === st.today ? null : di;
+      factIndex = 0;
+      if (view() === 'today') render(); else location.hash = 'today';
+      return;
+    }
+    if (ev.target.closest('[data-fact]')) {
+      factIndex++;
+      render();
+      document.querySelector('[data-fact]')?.focus({preventScroll:true});
+      return;
+    }
+    const shift = ev.target.closest('[data-shift]');
+    if (shift && st) {
+      factIndex = 0;
+      const step = Number(shift.dataset.shift);
+      const next = (selectedDay ?? st.today) + step;
+      selectedDay = !step || next >= st.today ? null : next;
+      render();
+      return;
+    }
     const t = ev.target.closest('[data-go],[data-yr],[data-badge],[data-all],[data-more],[data-open]');
     if (!t) return;
-    if (t.dataset.go) location.hash = t.dataset.go;
+    if (t.dataset.go) {
+      if (t.dataset.go === 'today') { selectedDay = null; if (view() === 'today') render(); }
+      location.hash = t.dataset.go;
+    }
     else if (t.dataset.yr) { if (t.dataset.yr === 'rec') { recYear += +t.dataset.d; recLimit = 40; } else badgeYear += +t.dataset.d; render(); }
     else if (t.dataset.badge) showBadge(defById(t.dataset.badge));
     else if (t.hasAttribute('data-all')) { showAll = !showAll; render(); }
@@ -1028,7 +1955,7 @@
   load();
   // 열어 둔 동안 1분마다 새로 읽어서 오늘 링이 따라 차오릅니다.
   // 창이 가려져 있거나(document.hidden) 설정 화면이면 건너뛰므로, 다시 보이거나 다른 화면으로 옮길 때 바로 새로 읽습니다.
-  if (live || phone) setInterval(() => { if (!document.hidden && !big.classList.contains('on') && view() !== 'settings') load(); }, 60000);
+  if (live || phone) setInterval(() => { if (!nativePaused && !document.hidden && !big.classList.contains('on') && view() !== 'settings') load(); }, 60000);
   if (live || phone) {
     const wake = () => { if (!document.hidden && !big.classList.contains('on') && (view() !== 'settings' || stale())) load(); };
     document.addEventListener('visibilitychange', wake);   // 홈 화면 앱 · PC 창을 다시 볼 때

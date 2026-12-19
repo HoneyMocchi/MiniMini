@@ -75,7 +75,7 @@ namespace MiniMini
         public bool SharingChosen { get; set; }    // 기록 공유를 한 번 정했는지(처음엔 켬, 그 뒤로는 사용자가 고른 대로)
         public string Nick { get; set; }           // 친구에게 보일 별명(실명 대신). 비어 있으면 처음에 "그림친구 1234"처럼 만듭니다
 
-        public static readonly string[] Themes = { "system", "dark", "navy", "white", "pink", "mint" };
+        public static readonly string[] Themes = { "system", "dark", "navy", "white", "pink", "mint", "peach" };
         [ScriptIgnore] public string ThemeOrDefault { get { return Array.IndexOf(Themes, Theme) >= 0 ? Theme : "dark"; } }
 
         // 별명 다듬기: 제어 문자와 < >를 빼고, 공백을 하나로 줄이고, 20글자까지. 남는 게 없으면 null(web/api/_summary.js cleanNick과 같은 규칙)

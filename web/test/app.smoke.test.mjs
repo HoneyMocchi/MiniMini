@@ -162,3 +162,44 @@ test('아이폰: 친구 화면은 링크의 k로 요약을 받아 그림', async
   assert.ok(out.includes('&lt;i&gt;셋&lt;/i&gt;') && !out.includes('<i>셋'), '별명은 이스케이프');
   assert.ok(out.includes('30분') && out.includes('2 / 5일') && out.includes('3주') && out.includes('나나'));
 });
+
+// 앱을 실행하는 기기의 시간대가 달라도 통합 원장의 날짜와 취침 기준은 같아야 합니다.
+test('미니미 생활일은 통합 시간대의 04시에 넘어가고 자정에 끊기지 않음', () => {
+  const ctx = boot();
+  const day = Date.UTC(2026,11,18)/86400000;
+  for(const offset of [540,0,-480]){
+    const midnight = (day+1)*86400000-offset*60000;
+    const beats = [];
+    for(let d=1;d<=28;d++){
+      const m = midnight/60000-d*1440+120;
+      for(let i=0;i<60;i++) beats.push({m:m+i,s:60,k:1});
+    }
+    const stats=ctx.MiniMiniStats.compute(beats,{tzMin:offset,nowMinute:midnight/60000});
+    assert.equal(stats.today,day);
+    assert.equal(ctx.buddyShift(stats,day),217);
+    for(const min of [-1,0,1,60,239,240]){
+      const time = midnight+min*60000;
+      const plan=ctx.buddyRoutine(new Date(time),stats);
+      assert.equal(plan.kind==='sleep',min>=239);
+      assert.equal(plan.shift,ctx.buddyShift(stats,min>=240?day+1:day));
+      assert.ok(plan.until>time);
+      if(min===239)assert.equal(plan.until,midnight+240*60000);
+    }
+  }
+});
+
+test('미니미 리듬은 짧은 기록이 이어진 뒤 8주 전 기록이 빠져도 하루 20분 이내로 변함', () => {
+  const ctx=boot();
+  for(const [first,last] of [[8,2],[2,8]]){
+    const stats={hourly:new Map(),startHour:4};
+    for(let d=0;d<=56;d++){
+      const bins=new Uint16Array(24);
+      bins[((d===56?last:first)+20)%24]=d===0||d===56?3600:1;
+      stats.hourly.set(d,bins);
+    }
+    const previous=ctx.buddyShift(stats,56),next=ctx.buddyShift(stats,57);
+    assert.ok(Math.abs(next-previous)<=20);
+    assert.ok(Math.abs(previous)<=2);
+    assert.ok(Math.abs(next)>=7);
+  }
+});

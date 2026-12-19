@@ -189,6 +189,7 @@ namespace MiniMini
             {
                 case ".html": return "text/html; charset=utf-8";
                 case ".js": return "text/javascript; charset=utf-8";
+                case ".webp": return "image/webp";
                 case ".png": return "image/png";
                 case ".json": return "application/json; charset=utf-8";
                 default: return "application/octet-stream";
@@ -270,6 +271,24 @@ namespace MiniMini
                 if (File.Exists(p)) return p;
             }
             return null;
+        }
+
+        // 일부 Edge 앱 창은 최소화되어도 document.hidden이 false로 남습니다.
+        // 포토샵으로 초점만 옮긴 경우를 구별하기 위해 MiniMini가 띄운 창의 상태만 봅니다.
+        public static bool IsMinimized
+        {
+            get
+            {
+                try
+                {
+                    var appWindow = proc;
+                    if (appWindow == null || appWindow.HasExited) return false;
+                    appWindow.Refresh();
+                    var handle = appWindow.MainWindowHandle;
+                    return handle != IntPtr.Zero && IsIconic(handle);
+                }
+                catch (InvalidOperationException) { return false; }
+            }
         }
 
         public static bool IsOpen { get { try { return proc != null && !proc.HasExited; } catch { return false; } } }

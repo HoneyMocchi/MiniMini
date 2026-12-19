@@ -85,3 +85,15 @@ test('10년치 예시 기록도 빠르게', () => {
   assert.ok(st.total > 0 && st.last12.length === 12 && st.hours90.length === 24);
   assert.ok(ms < 1500, ms + 'ms');
 });
+
+test('피치 홈: 새벽 4시 경계 · 분 중복 · 날짜별 목표 · 시간대 합계', () => {
+  const st = run([...draw('2027-03-10','03:59',2), ...draw('2027-03-10','04:00',1),
+    ...draw('2027-03-11','00:07',1,13)], ['2027-03-11','02:00'], { goals:[
+    {from:1,daily:90,weekly:3},{from:minute('2027-03-10','04:00'),daily:120,weekly:4}]});
+  assert.equal(st.hourly.get(st.today-1)[23],60);
+  assert.equal(st.hourly.get(st.today)[0],60);
+  assert.equal(st.hourly.get(st.today)[20],13);
+  assert.equal(st.hourly.get(st.today).reduce((a,b)=>a+b),st.todaySec);
+  assert.equal(st.dailyAt(st.today-1),5400);
+  assert.equal(st.dailyAt(st.today),7200);
+});
