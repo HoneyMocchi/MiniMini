@@ -251,6 +251,26 @@ namespace MiniMini
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+
+        static string Profile { get { return Path.Combine(Paths.Dir, "window"); } }
+
+        // 창을 띄운 채 MiniMini가 다시 켜지면(업데이트 · 재빌드) 그 창의 프로세스를 잃어버려, 누를 때마다 새 창이 쌓였습니다.
+        // Edge는 프로필마다 "Chrome_MessageWindow"라는 숨은 창을 두고 제목에 프로필 경로를 적으므로, 그것으로 이미 떠 있는 우리 창을 다시 찾습니다.
+        static void Adopt()
+        {
+            try
+            {
+                if (proc != null && !proc.HasExited) return;
+                var h = FindWindowEx(new IntPtr(-3), IntPtr.Zero, "Chrome_MessageWindow", Profile);   // -3 = HWND_MESSAGE
+                int pid;
+                if (h == IntPtr.Zero || GetWindowThreadProcessId(h, out pid) == 0) return;
+                if (proc != null) proc.Dispose();
+                proc = Process.GetProcessById(pid);
+            }
+            catch { proc = null; }
+        }
 
         public static string EdgePath()
         {
@@ -281,6 +301,7 @@ namespace MiniMini
             {
                 try
                 {
+                    Adopt();
                     var appWindow = proc;
                     if (appWindow == null || appWindow.HasExited) return false;
                     appWindow.Refresh();
@@ -291,7 +312,7 @@ namespace MiniMini
             }
         }
 
-        public static bool IsOpen { get { try { return proc != null && !proc.HasExited; } catch { return false; } } }
+        public static bool IsOpen { get { Adopt(); try { return proc != null && !proc.HasExited; } catch { return false; } } }
 
         public static void Open(string url)
         {
@@ -307,7 +328,7 @@ namespace MiniMini
             }
             string edge = EdgePath();
             if (edge == null) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return; }
-            string profile = Path.Combine(Paths.Dir, "window");
+            string profile = Profile;
             // 이 창은 로컬 화면 하나만 띄우므로 Edge의 부품 업데이트(쇼핑 · 지갑 · 모델 등, 프로필이 수백 MB로 불어남) · 백그라운드 통신 · 확장을 끕니다.
             string args = "--app=\"" + url + "\" --user-data-dir=\"" + profile + "\" --window-size=1060,780 --no-first-run --no-default-browser-check --disable-sync"
                 + " --disable-component-update --disable-background-networking --disable-extensions --disable-default-apps --no-pings --disable-features=Translate,msEdgeSidebar";

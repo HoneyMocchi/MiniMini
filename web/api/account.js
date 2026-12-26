@@ -31,6 +31,22 @@ function merge(a, b) {
   return [...rows.values()].sort((x, y) => x[0] - y[0]);
 }
 
+// 옷장도 합집합입니다. 같은 물건을 두 PC에서 샀으면 먼저 산 쪽만 남깁니다. 걸친 것은 마지막으로 올린 PC를 따릅니다.
+function mergeCloset(a, b) {
+  const owned = new Map();
+  for (const c of [a, b]) for (const row of Array.isArray(c?.owned) ? c.owned.slice(0, 500) : []) {
+    const [id, price, at] = Array.isArray(row) ? row : [];
+    if (typeof id !== 'string' || !/^[a-z0-9-]{1,24}$/.test(id) || !Number.isSafeInteger(price) || price < 0 || !Number.isSafeInteger(at) || at < 0) continue;
+    if (!owned.has(id) || at < owned.get(id)[2]) owned.set(id, [id, price, at]);
+  }
+  const wear = {};
+  for (const slot of ['hat', 'face', 'neck', 'ink']) {
+    const id = (b?.wear || a?.wear)?.[slot];
+    if (id === null || (typeof id === 'string' && /^[a-z0-9-]{1,24}$/.test(id))) wear[slot] = id;
+  }
+  return { owned: [...owned.values()], wear };
+}
+
 // 같은 PC는 계정 또는 연결 정보 중 하나만 가집니다. 충돌 시 최신 사본에서 다시 병합합니다.
 async function change(path, edit) {
   for (let i = 0; i < 5; i++) {
@@ -77,6 +93,7 @@ function update(g, k, d) {
   if (!device) return null;
   device.at = Math.max(device.at, d.at);
   g.data.beats = merge(g.data.beats, d.beats);
+  g.data.closet = mergeCloset(g.data.closet, d.closet);
   g.data.at = Math.max(seconds(), g.data.at + 1);
   g.summary = summarize(g.data);
   return g;
@@ -152,8 +169,8 @@ export async function POST(request) {
         if (x?.parent && x.exp <= seconds()) x = null;
         if (x?.parent) return null;
         if (!x) {
-          const { v, at, version, theme, nick, tzMin, goals, beats } = d;
-          x = { owner: k, qr, devices: { [k]: device }, data: { v, at, version, theme, nick, tzMin, goals, beats }, summary: summarize(d) };
+          const { v, at, version, theme, nick, tzMin, goals, beats } = d, closet = mergeCloset(null, d.closet);
+          x = { owner: k, qr, devices: { [k]: device }, data: { v, at, version, theme, nick, tzMin, goals, beats, closet }, summary: summarize(d) };
         }
         x.invite = { id, exp };
         return x;

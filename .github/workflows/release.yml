@@ -27,7 +27,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: 웹 시험
-        run: node web/test/achievements.test.mjs && node --test web/test/stats.test.mjs web/test/app.smoke.test.mjs web/test/server.test.mjs
+        run: node web/test/achievements.test.mjs && node --test web/test/stats.test.mjs web/test/app.smoke.test.mjs web/test/server.test.mjs web/test/closet.test.mjs
 
       - name: 빌드 · 셀프테스트 · 묶기
         shell: pwsh

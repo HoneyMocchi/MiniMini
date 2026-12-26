@@ -34,5 +34,22 @@
     return out.sort((a, b) => a.m - b.m);
   }
 
-  root.MiniMiniMock = { beats, rng };
+  // 하루 6시간 안팎으로 작업하는 사람의 예시입니다(화면의 예시 기록). 오늘 것은 지금 시각까지만 넣습니다.
+  function worker(opt) {
+    const o = Object.assign({ seed: 11, days: 210, tzMin: 540 }, opt), r = rng(o.seed), out = [];
+    const now = Math.floor(o.endUtcMs / 60000), today = Math.floor((now + o.tzMin - 240) / 1440);
+    for (let di = today - o.days; di <= today; di++) {
+      const wd = new Date(di * 86400000).getUTCDay(), off = wd === 0 ? .7 : wd === 6 ? .5 : .06;
+      if (r() < off || (today - di > 100 && today - di < 107)) continue;   // 쉬는 날과 일주일 휴가
+      const plan = wd % 6 ? [[9.5, 130], [13.2, 140], [16.2, 90], [21, 70]] : [[14, 100], [20, 60]];
+      for (const [h, len] of plan) {
+        if (r() < .14) continue;
+        const from = di * 1440 + Math.round((h + r() * .6) * 60) - o.tzMin, n = Math.round(len * (.65 + r() * .6));
+        for (let m = from; m < from + n && m < now; m++) if (r() > .03) out.push({ m, s: r() < .85 ? 60 : 30 + Math.floor(r() * 30), k: 2 + Math.floor(r() * 10) });
+      }
+    }
+    return out;
+  }
+
+  root.MiniMiniMock = { beats, worker, rng };
 })(globalThis);

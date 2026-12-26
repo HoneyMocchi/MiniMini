@@ -47,15 +47,15 @@ function boot(extra) {
     addEventListener: () => {}, setInterval: () => 0, innerWidth: 1200, performance: { now: () => 0 },
   }, extra || {}));
   ctx.globalThis = ctx;
-  for (const lib of ['lib/achievements.js', 'lib/stats.js', 'lib/badge.js', 'lib/mock.js', 'lib/qr.js']) vm.runInContext(read(lib), ctx, { filename: lib });
+  for (const lib of ['lib/achievements.js', 'lib/stats.js', 'lib/badge.js', 'lib/mock.js', 'lib/qr.js', 'lib/closet.js']) vm.runInContext(read(lib), ctx, { filename: lib });
   vm.runInContext(inline, ctx, { filename: 'app.html' });
   return ctx;
 }
 
-test('화면 여섯 개가 예시 기록으로 그려짐', async () => {
+test('화면 다섯 개가 예시 기록으로 그려짐', async () => {
   const ctx = boot();
   await new Promise(r => setTimeout(r, 0));   // load()가 끝나기를 기다립니다
-  const views = { today: ['ring', '이번 주', '최근 업적', '점'], records: ['<svg', '날마다', '<table'], stats: ['최고 기록', '최근 12주', 'barmark'], badges: ['업적', 'class="b'], friends: ['친구', 'class="card fr"', '<span class="fr-me">나</span>'], settings: ['목표', '측정', '작업 내역 로그', '내일부터 적용', 'GitHub 저장소', '데이터 폴더 열기', 'data-pick-theme="system"', 'data-pick-theme="pink"', '민트'] };
+  const views = { today: ['오늘 그린 시간', 'class="goal', '시간대별', '이번 주'], records: ['이번 달', '올해', '달력', '최근 12주', 'barmark', '최고 기록', '날짜별', '<table'], badges: ['업적', '최근 업적', 'class="card lv"', '주간 목표 연속', 'class="b'], friends: ['친구', 'class="card fr"', '<span class="fr-me">나</span>'], settings: ['목표', '측정', '작업 내역 로그', '내일부터 적용', 'GitHub 저장소', '데이터 폴더 열기', 'data-pick-theme="system"', 'data-pick-theme="pink"', '민트'] };
   for (const [v, must] of Object.entries(views)) {
     const out = vm.runInContext(`location.hash = '#${v}'; render(); document.getElementById('main').innerHTML`, ctx);
     assert.equal(typeof out, 'string', v);
@@ -63,6 +63,13 @@ test('화면 여섯 개가 예시 기록으로 그려짐', async () => {
     const bad = out.match(/.{0,60}(undefined|NaN).{0,20}/);
     assert.ok(!bad, `${v} 화면에 ${bad && bad[0]}`);
   }
+  // 첫 화면에는 오늘과 이번 주만 둡니다. 달 · 해 합계와 레벨 · 업적은 다른 화면에 있습니다.
+  const first = vm.runInContext(`location.hash = '#today'; render(); document.getElementById('main').innerHTML`, ctx);
+  assert.ok(first.includes('가장 오래 이어 그림') && first.includes('class="week7"'));
+  // 달력은 1월부터 12월까지 모두 그려집니다.
+  const cal = vm.runInContext(`heatmap(st.year.key)`, ctx);
+  for (let m = 1; m <= 12; m++) assert.ok(cal.includes(`>${m}월<`), `달력에 ${m}월이 없습니다`);
+  for (const no of ['이번 달', '올해', '최근 업적', 'class="card lv"']) assert.ok(!first.includes(no), `첫 화면에 "${no}"이 있습니다`);
 });
 
 test('설정에서 목표를 바꾸면 내일부터 적용으로 남음(예시 모드)', async () => {
@@ -75,7 +82,7 @@ test('설정에서 목표를 바꾸면 내일부터 적용으로 남음(예시 �
   })()`, ctx);
   assert.equal(vm.runInContext('state.goals.length', ctx), before + 1);
   assert.equal(vm.runInContext('st.goalUpcoming && st.goalUpcoming.daily', ctx), 60);
-  assert.equal(vm.runInContext('st.dailyGoal', ctx), 120 * 60, '오늘 목표는 그대로');
+  assert.equal(vm.runInContext('st.dailyGoal', ctx), 360 * 60, '오늘 목표는 그대로');
 });
 
 test('실제 기록: 이번 분(live)이 오늘에 더해지고, 측정 상태가 설정에 보임', async () => {
@@ -112,7 +119,44 @@ test('설정: 기록 공유를 켜면 별명 · 초대 코드 · 친구 · QR', 
   assert.ok(fr.includes('둘') && fr.includes('1분 전 기록') && fr.includes('0분'), '지난날 요약은 0으로');
   vm.runInContext(`location.hash = '#settings'`, ctx);
   const off = vm.runInContext(`state.share = { on: false }; render(); document.getElementById('main').innerHTML`, ctx);
+  assert.ok(!off.includes('data-fold="phone"'), '공유를 끄면 아이폰 묶음도 없음');
   assert.ok(off.includes('id="share" ') && !off.includes('aria-label="QR"'));
+});
+
+test('날짜별 표의 주말 줄, 자동 목표는 하루 · 주 목표를 따라감', async () => {
+  const ctx = boot();
+  await new Promise(r => setTimeout(r, 0));
+  const out = vm.runInContext(`(() => {
+    location.hash = '#records'; recLimit = 400; render();
+    const html = document.getElementById('main').innerHTML;
+    draft = { daily: 240, weekly: 5, monthly: 0, yearly: 0 };
+    return { html, month: autoHours('monthly'), year: autoHours('yearly') };
+  })()`, ctx);
+  const rows = [...out.html.matchAll(/<tr class="(\w*)"><td><button[^>]*>[^<]*\((.)\)/g)].map(m => [m[2], m[1]]);
+  assert.ok(rows.length > 50 && rows.some(r => r[0] === '토') && rows.some(r => r[0] === '일'));
+  for (const [day, cls] of rows) assert.equal(cls, '토일'.includes(day) ? 'wkend' : '', day);
+  assert.equal(out.month, 80);
+  assert.equal(out.year, 1000);
+});
+
+test('옷장: 걸쳐 보고, 사면 지갑만 줄고 레벨은 그대로', async () => {
+  const ctx = boot();
+  await new Promise(r => setTimeout(r, 0));
+  const out = await vm.runInContext(`(async () => {
+    location.hash = '#closet'; render();
+    const before = coins(), level = res.level.level, html = document.getElementById('main').innerHTML;
+    trying = 'party'; render();
+    const deal = document.getElementById('main').innerHTML, tried = outfit().hat;
+    await dress('buy', 'hat', 'party'); trying = null; render();
+    return { before, level, html, deal, tried, after: coins(), level2: res.level.level, wear: closet.wear.hat, end: document.getElementById('main').innerHTML };
+  })()`, ctx);
+  assert.ok(out.html.includes('황금 왕관') && out.html.includes('class="room"') && !out.html.includes('data-buy'));
+  assert.ok(out.deal.includes('data-buy="party"') && out.deal.includes('4,000점으로 사기'));
+  assert.equal(out.tried, 'party');
+  assert.equal(out.after, out.before - 4000);
+  assert.equal(out.level2, out.level);
+  assert.equal(out.wear, 'party');
+  assert.ok(!/undefined|NaN/.test(out.end));
 });
 
 // 아이폰: PC가 올린 사본(gzip)을 받아 보기만 합니다
@@ -128,7 +172,7 @@ test('아이폰: 사본을 받아 오늘 · 업적을 그리고, 설정은 없�
   await new Promise(r => setTimeout(r, 50));
   assert.deepEqual(asked, ['api/data?k=' + K]);
   const out = vm.runInContext(`location.hash = '#today'; render(); ({ main: document.getElementById('main').innerHTML, sec: st.todaySec, views: VIEWS.map(v => v[0]).join(','), saved: localStorage.getItem('minimini.k') })`, ctx);
-  assert.equal(out.views, 'today,records,stats,badges,friends');
+  assert.equal(out.views, 'today,records,badges,friends');
   assert.ok(out.main.includes('PC 기록 · 5분 전'), out.main.slice(0, 300));
   assert.ok(out.main.includes('MiniMini ' + WEB_VERSION + ' · PC 0.3.0'), '아이폰 화면 아래에 버전');
   assert.ok(out.sec >= 0);
@@ -202,4 +246,24 @@ test('미니미 리듬은 짧은 기록이 이어진 뒤 8주 전 기록이 빠�
     assert.ok(Math.abs(previous)<=2);
     assert.ok(Math.abs(next)>=7);
   }
+});
+
+test('아이폰 옷장: 구경과 입어 보기만, 저장 요청은 보내지 않음', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const at = Math.floor(Date.now() / 1000), now = Math.floor(at / 60), asked = [];
+  const body = gzipSync(JSON.stringify({ v: 1, at, version: '0.6.0', tzMin: 540, goals: [], beats: [[now - 1, 60, 3]], closet: { owned: [['party', 4000, 1]], wear: { hat: 'party' } } }));
+  const ctx = boot(Object.assign(phoneLoc(), { fetch: async (url, opt) => { asked.push([url, opt?.method || 'GET']); return new Response(url.startsWith('api/friends') ? '{"on":false}' : body, { status: 200 }); } }));
+  await new Promise(r => setTimeout(r, 50));
+  const out = vm.runInContext(`(() => {
+    const go = () => { render(); return document.getElementById('main').innerHTML; };
+    location.hash = ''; const today = go();
+    location.hash = '#closet'; trying = 'crown'; const shop = go(), tried = outfit().hat;
+    trying = 'beret'; const mine = go();
+    return { today, shop, mine, tried, saved: closet.wear.hat };
+  })()`, ctx);
+  assert.ok(out.today.includes('data-go="closet"'));
+  assert.ok(out.shop.includes('45,000점 · 구매는 PC에서') && out.mine.includes('보유 · 갈아입기는 PC에서'));
+  assert.ok(!out.shop.includes('data-buy') && !out.mine.includes('data-buy'));
+  assert.deepEqual([out.tried, out.saved], ['crown', 'party']);
+  assert.ok(asked.every(a => a[1] === 'GET'));
 });

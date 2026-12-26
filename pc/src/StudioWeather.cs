@@ -62,7 +62,7 @@ namespace MiniMini
                 var request=(HttpWebRequest)WebRequest.Create("https://api.open-meteo.com/v1/forecast?latitude="+coords[0]+"&longitude="+coords[1]+
                     "&current=temperature_2m,weather_code,cloud_cover&daily=sunrise,sunset&timezone=Asia%2FSeoul&forecast_days=2");
                 request.Timeout=6500; request.ReadWriteTimeout=6500; request.AllowAutoRedirect=false;
-                request.UserAgent="MiniMini/0.5.0 (personal desktop)";
+                request.UserAgent="MiniMini/0.6.0 (personal desktop)";
                 using(var response=(HttpWebResponse)request.GetResponse())
                 using(var reader=new StreamReader(response.GetResponseStream()))
                 {

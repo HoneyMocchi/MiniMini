@@ -7,11 +7,11 @@ using System.Text.RegularExpressions;
 
 namespace MiniMini
 {
-    // 사용자가 정한 목표입니다. 한 달 · 한 해의 0은 "지난 기록에서 자동"입니다. 범위는 web/lib/achievements.js의 GOAL_LIMIT과 같습니다.
+    // 사용자가 정한 목표입니다. 한 달 · 한 해의 0은 "하루 × 주 목표에서 자동"입니다. 범위는 web/lib/achievements.js의 GOAL_LIMIT과 같습니다.
     sealed class Goal
     {
         public long From;      // 적용이 시작되는 분(다음 하루 시작)
-        public int Daily = 120, Weekly = 5, Monthly, Yearly;
+        public int Daily = 360, Weekly = 5, Monthly, Yearly;   // 기본값도 achievements.js의 GOAL과 같습니다
 
         public static Goal Clamp(Goal g)
         {

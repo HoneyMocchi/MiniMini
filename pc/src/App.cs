@@ -305,7 +305,7 @@ namespace MiniMini
                 case "GET state": return State(Query(body, "rev"));
                 case "POST goal":
                     {
-                        var g = new Goal { Daily = Num(req, "daily", 120), Weekly = Num(req, "weekly", 5), Monthly = Num(req, "monthly", 0), Yearly = Num(req, "yearly", 0) };
+                        var g = new Goal { Daily = Num(req, "daily", 360), Weekly = Num(req, "weekly", 5), Monthly = Num(req, "monthly", 0), Yearly = Num(req, "yearly", 0) };
                         if (opt.Demo) { g.From = Clock.NextDayStartMinute(DateTime.Now); lock (ledgerGate) demoGoals.Add(Goal.Clamp(g)); }
                         else SaveGoal(g);
                         return ApiReply.Ok("{\"goals\":" + GoalsJson(CurrentGoals()) + "}");
@@ -318,6 +318,22 @@ namespace MiniMini
                         host.Invoke((Action)(() => { Autostart.Enabled = on; cfg.AutostartChosen = true; cfg.AutostartOn = on; cfg.Save(); }));
                     }
                     return ApiReply.Ok("{\"on\":" + (Autostart.Enabled ? "true" : "false") + "}");
+                case "POST closet":
+                    {
+                        if (opt.Demo) return ApiReply.Fail(409, "demo");
+                        string id = Json.Str(req, "id"), slot = Json.Str(req, "slot"), what = Json.Str(req, "action");
+                        if (Array.IndexOf(Closet.Slots, slot) < 0 || (id != null && !Closet.ValidId(id))) return ApiReply.Fail(400, "id");
+                        lock (closetGate)
+                        {
+                            if (what == "buy" && !closet.Buy(id, Num(req, "price", -1), Clock.ToMinute(DateTime.UtcNow))) return ApiReply.Fail(409, "closet");
+                            var wear = cfg.Wear == null ? new Dictionary<string, string>() : new Dictionary<string, string>(cfg.Wear);
+                            wear[slot] = id;
+                            host.Invoke((Action)(() => { cfg.Wear = wear; cfg.Save(); }));
+                            closetRev++;
+                        }
+                        if (what == "buy") { Log.Write("옷장: " + id); ResendNow(); }   // 갈아입은 것은 다음 전송 때 함께 올립니다
+                        return ApiReply.Ok("{\"closet\":" + ClosetJson() + "}");
+                    }
                 case "POST theme":
                     {
                         string theme = Json.Str(req, "theme");
@@ -459,6 +475,11 @@ namespace MiniMini
             beatsCount = beats.Count;
         }
 
+        readonly object closetGate = new object();
+        readonly Closet closet = new Closet(Paths.Closet);
+        int closetRev;
+        string ClosetJson() { lock (closetGate) return closet.Json(cfg.Wear); }
+
         ApiReply State(string haveRev)
         {
             var goals = new List<Goal>();
@@ -478,7 +499,7 @@ namespace MiniMini
                     UpdateBeatsBytes();
                     if (ledger.Beats.Count > 0) lastSaved = ledger.Beats[ledger.Beats.Count - 1].Minute;
                 }
-                rev = (opt.Demo ? demoGoals.Count : ledger.Generation) + "." + (opt.Demo ? 0 : ledger.Length) + "." + meter.LiveMinute + "." + meter.LiveSeconds + "." + (meter.Counting ? 1 : 0);
+                rev = (opt.Demo ? demoGoals.Count : ledger.Generation) + "." + (opt.Demo ? 0 : ledger.Length) + "." + meter.LiveMinute + "." + meter.LiveSeconds + "." + (meter.Counting ? 1 : 0) + "." + closetRev;
                 if (haveRev == rev) return ApiReply.Ok("{\"same\":true}");
                 beatsBuf = beatsBytes.GetBuffer();   // 뒤에 덧붙여도 앞의 beatsLen 바이트는 그대로입니다(커지면 새 배열로 옮겨 감)
                 beatsLen = (int)beatsBytes.Length;
@@ -497,6 +518,7 @@ namespace MiniMini
                 .Append(",\"goals\":").Append(GoalsJson(goals))
                 .Append(",\"sense\":").Append(SenseJson())
                 .Append(",\"share\":").Append(ShareJson())
+                .Append(",\"closet\":").Append(opt.Demo ? "null" : ClosetJson())
                 .Append(",\"beats\":[");
             var tail = new StringBuilder("]");
             // 아직 원장에 남지 않은 이번 분(화면의 오늘 링이 바로 따라오게)
@@ -514,7 +536,7 @@ namespace MiniMini
         // 기록이 바뀌었으면 10분에 한 번까지 사본을 올립니다. 켜는 순간에는 바로 올려서 결과를 화면에 돌려줍니다.
         readonly object shareGate = new object();
         long shareSentLen = -1, shareTry, shareAt;
-        int shareSentGen = -1;
+        int shareSentGen = -1, shareSentCloset;
         string shareError;
         bool shareBusy;
 
@@ -536,7 +558,7 @@ namespace MiniMini
             lock (ledgerGate) { len = ledger.Length; gen = ledger.Generation; }
             lock (shareGate)
             {
-                if (shareBusy || (len == shareSentLen && gen == shareSentGen) || Clock.NowUnix - shareTry < Share.EverySec) return;
+                if (shareBusy || (len == shareSentLen && gen == shareSentGen && closetRev == shareSentCloset) || Clock.NowUnix - shareTry < Share.EverySec) return;
                 shareBusy = true;
                 shareTry = Clock.NowUnix;
             }
@@ -547,7 +569,7 @@ namespace MiniMini
         void ShareNow()
         {
             string key = cfg.ShareKey, server = Share.Server(cfg), error = null;
-            long len = -1; int gen = -1;
+            long len = -1; int gen = -1, worn = closetRev;
             try
             {
                 byte[] buf; int blen;
@@ -562,7 +584,7 @@ namespace MiniMini
                     len = ledger.Length;
                     gen = ledger.Generation;
                 }
-                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion) + ",\"theme\":" + Json.Write(cfg.ThemeOrDefault) + ",\"nick\":" + Json.Write(cfg.Nick)
+                string head = "{\"v\":1,\"at\":" + Clock.NowUnix + ",\"version\":" + Json.Write(CurrentVersion) + ",\"theme\":" + Json.Write(cfg.ThemeOrDefault) + ",\"nick\":" + Json.Write(cfg.Nick) + ",\"closet\":" + ClosetJson()
                     + ",\"tzMin\":" + (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes + ",\"goals\":" + GoalsJson(goals) + ",\"beats\":[";
                 var gz = Share.Gzip(new ArraySegment<byte>(Encoding.UTF8.GetBytes(head)), new ArraySegment<byte>(buf, 0, blen), new ArraySegment<byte>(Encoding.ASCII.GetBytes("]}")));
                 Share.Upload(server, key, gz);
@@ -576,7 +598,7 @@ namespace MiniMini
                 if (!turnedOff)
                 {
                     shareError = error;
-                    if (error == null) { shareSentLen = len; shareSentGen = gen; shareAt = Clock.NowUnix; }
+                    if (error == null) { shareSentLen = len; shareSentGen = gen; shareSentCloset = worn; shareAt = Clock.NowUnix; }
                 }
             }
             if (turnedOff)

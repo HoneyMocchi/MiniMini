@@ -56,6 +56,7 @@ namespace MiniMini
                 RulesTests();
                 LedgerTests(Path.Combine(dir, "ledger.jsonl"));
                 GoalTests(Path.Combine(dir, "goal.jsonl"));
+                ClosetTests(Path.Combine(dir, "closet.jsonl"));
                 UpdateTests(dir);
                 MeterTests();
                 { var s1 = new Settings { Nick = "하나", ShareKey = "k1" }; s1.Save(); s1.Nick = "둘"; s1.Save(); var back = Settings.Load();
@@ -138,7 +139,7 @@ namespace MiniMini
             lg.AppendGoal(new Goal { From = 2000, Daily = 90, Weekly = 4 });
             var re = new Ledger(file);
             Check("목표 줄과 분 줄이 한 사슬로 이어짐", re.BrokenAt == -1 && re.Count == 2 && re.Goals.Count == 2);
-            Check("목표가 생기기 전에는 기본값", re.GoalAt(1999).Daily == 120);
+            Check("목표가 생기기 전에는 기본값", re.GoalAt(1999).Daily == 360);
             Check("같은 시작 분이면 나중에 쓴 목표", re.GoalAt(2000).Daily == 90 && re.GoalAt(5000).Weekly == 4);
             Check("아직 시작 전인 목표를 목표 창에 보여 줌", re.Upcoming(1500).Daily == 90);
 
@@ -155,6 +156,17 @@ namespace MiniMini
             var eve = new DateTime(2026, 12, 31, 23, 0, 0, DateTimeKind.Local);
             Check("새벽 2시에 바꾸면 그날 4시부터(아직 어제의 그림)", Clock.NextDayStartMinute(night) == Clock.ToMinute(new DateTime(2026, 12, 31, 4, 0, 0, DateTimeKind.Local).ToUniversalTime()));
             Check("밤 11시에 바꾸면 2027년 1월 1일 4시부터", Clock.NextDayStartMinute(eve) == Clock.ToMinute(new DateTime(2027, 1, 1, 4, 0, 0, DateTimeKind.Local).ToUniversalTime()));
+        }
+
+        static void ClosetTests(string file)
+        {
+            var c = new Closet(file);
+            Check("옷장: 사면 남고, 두 번 사도 한 줄", c.Buy("party", 4000, 100) && c.Buy("bow", 3000, 101) && c.Buy("party", 4000, 102) && new Closet(file).Rows.Count == 2);
+            Check("옷장: 이름 · 값이 이상하면 사지 않음", !c.Buy("a\"b", 1, 1) && !c.Buy("x", -1, 1) && !c.Buy(null, 1, 1));
+            Check("옷장: 화면에 주는 모양", new Closet(file).Json(new Dictionary<string, string> { { "hat", "party" }, { "face", null } }) == "{\"owned\":[[\"party\",4000,100],[\"bow\",3000,101]],\"wear\":{\"hat\":\"party\",\"face\":null}}");
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"p\":4000", "\"p\":4"));
+            c = new Closet(file);
+            Check("옷장: 값을 고치면 드러나고 더 살 수 없음", c.Broken && c.Rows.Count == 0 && !c.Buy("crown", 1, 1));
         }
 
         static void UpdateTests(string dir)

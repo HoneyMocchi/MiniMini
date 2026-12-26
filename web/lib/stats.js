@@ -6,8 +6,7 @@
   function compute(input, opt) {
     const o = Object.assign({}, A.OPT, opt || {});
     const now = o.nowMinute != null ? o.nowMinute : Math.floor(Date.now() / 60000);
-    const goals = (o.goals || []).map(g => Object.assign(A.clampGoal(g), { from: +g.from || 0 })).sort((a, b) => a.from - b.from);
-    const goalAt = m => { let g = null; for (const x of goals) { if (x.from <= m) g = x; else break; } return g || A.clampGoal(null); };
+    const goals = A.sortGoals(o.goals), goalAt = A.goalReader(goals);
     const dayOf = m => Math.floor((m * 60 + o.tzMin * 60 - o.dayStartHour * 3600) / 86400);
     const startOfDay = di => di * 1440 + o.dayStartHour * 60 - o.tzMin;
     const hourOf = m => Math.floor((((m + o.tzMin) % 1440) + 1440) % 1440 / 60);
@@ -66,13 +65,11 @@
       for (let i = 0; i < 7; i++) { const sec = (days.get(wkStart + i) || { sec: 0 }).sec; const drawn = sec >= o.drawDayMin * 60; if (drawn) weekDays++; weekCells.push({ di: wkStart + i, sec, drawn, future: wkStart + i > today }); }
       const td = dateOf(day), y = td.getUTCFullYear(), mo = td.getUTCMonth(), mk = y * 12 + mo;
       const firstOfMonth = Math.floor(Date.UTC(y, mo, 1) / 86400000), firstOfYear = Math.floor(Date.UTC(y, 0, 1) / 86400000);
-      const mCustom = goalAt(startOfDay(firstOfMonth)).monthly, yCustom = goalAt(startOfDay(firstOfYear)).yearly;
-      const monthGoal = mCustom ? mCustom * 3600 : A.monthGoal(months.get(mk - 1) || 0);
-      const yearGoal = yCustom ? yCustom * 3600 : A.yearGoal(years.get(y - 1) || 0);
+      const mStart = startOfDay(firstOfMonth), yStart = startOfDay(firstOfYear);
       return {
         week: { sec: weeks.get(wk) || 0, days: weekDays, goal: wGoal.weekly, cells: weekCells },
-        month: { key: mk, sec: months.get(mk) || 0, goal: monthGoal, custom: !!mCustom },
-        year: { key: y, sec: years.get(y) || 0, goal: yearGoal, custom: !!yCustom },
+        month: { key: mk, sec: months.get(mk) || 0, goal: A.periodGoal(goalAt, mStart, now, 'monthly', A.monthGoal) },
+        year: { key: y, sec: years.get(y) || 0, goal: A.periodGoal(goalAt, yStart, now, 'yearly', A.yearGoal) },
       };
     }
     const wk = weekOf(today), y = dateOf(today).getUTCFullYear();

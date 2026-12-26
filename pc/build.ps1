@@ -35,7 +35,8 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object {
 $web = Join-Path (Split-Path $root) 'web'
 # 동작마다 전체 프레임을 저장하는 대신 두 조명의 무손실 부품만 포함합니다.
 $poses = @('poses/day-parts.webp','poses/night-parts.webp','poses/day-bounce.webp','poses/gold-bounce.webp','poses/night-bounce.webp')
-$resources = @($poses) + @('app.html', 'attic.webp', 'midnight.webp', 'poses/field.webp', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js', 'lib\qr.js')
+$resources = @($poses) + @('app.html', 'attic.webp', 'midnight.webp', 'poses/field.webp', 'lib\achievements.js', 'lib\stats.js', 'lib\badge.js', 'lib\mock.js', 'lib\qr.js', 'lib\closet.js')
+$resources += Get-ChildItem (Join-Path $web 'poses\closet') -Filter *.webp | ForEach-Object { 'poses/closet/' + $_.Name }
 $resources = $resources | ForEach-Object {
     $f = Join-Path $web $_
     if (-not (Test-Path $f)) { throw "화면 파일이 없습니다: $f" }

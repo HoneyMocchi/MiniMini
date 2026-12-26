@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/achievements.test.mjs && node --test test/stats.test.mjs test/app.smoke.test.mjs test/server.test.mjs"
+    "phone": "node test/phone-preview.mjs",
+    "test": "node test/achievements.test.mjs && node --test test/stats.test.mjs test/app.smoke.test.mjs test/server.test.mjs test/closet.test.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0"

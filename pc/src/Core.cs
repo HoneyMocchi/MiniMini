@@ -21,6 +21,7 @@ namespace MiniMini
             }
         }
         public static string Ledger { get { return Path.Combine(Dir, "ledger.jsonl"); } }
+        public static string Closet { get { return Path.Combine(Dir, "closet.jsonl"); } }
         public static string Settings { get { return Path.Combine(Dir, "settings.json"); } }
         public static string LogFile { get { return Path.Combine(Dir, "minimini.log"); } }
     }
@@ -73,6 +74,7 @@ namespace MiniMini
         public bool AutostartChosen { get; set; }  // 시작 시 실행을 한 번 정했는지(처음엔 켬, 그 뒤로는 사용자가 고른 대로)
         public bool? AutostartOn { get; set; }  // 이전 버전은 선택값을 저장하지 않았습니다.
         public bool SharingChosen { get; set; }    // 기록 공유를 한 번 정했는지(처음엔 켬, 그 뒤로는 사용자가 고른 대로)
+        public Dictionary<string, string> Wear { get; set; }   // 미니밍이 걸친 것(슬롯 → 이름). 산 목록은 closet.jsonl에 따로 있습니다
         public string Nick { get; set; }           // 친구에게 보일 별명(실명 대신). 비어 있으면 처음에 "그림친구 1234"처럼 만듭니다
 
         public static readonly string[] Themes = { "system", "dark", "navy", "white", "pink", "mint", "peach" };

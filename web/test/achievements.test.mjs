@@ -24,7 +24,8 @@ const days = (from, count, time, minutes) => {
   for (let i = 0; i < count; i++) out.push(...at(new Date((base + i * 1440) * 60000).toISOString().slice(0, 10), time, minutes));
   return out;
 };
-const ev = (...parts) => A.evaluate(parts.flat());
+// 하루 2시간 · 주 5일 목표로 둡니다(기본값은 따로 시험)
+const ev = (...parts) => A.evaluate(parts.flat(), { goals: [{ from: 0, daily: 120, weekly: 5 }] });
 const evg = (goals, ...parts) => A.evaluate(parts.flat(), { goals });
 const n = (r, id) => (r.earned.get(id) || { n: 0 }).n;
 const has = (r, id) => r.earned.has(id);
@@ -183,26 +184,54 @@ test('2026 → 2027: 겨울은 12월 ~ 2월을 이어서 셈', () => {
   assert.equal(n(r, 'season_winter'), 2);
 });
 
-test('월간 챌린지: 지난달 × 1.1을 5시간 단위로 올림, 2026년 12월 → 2027년 1월', () => {
-  assert.equal(A.monthGoal(20 * 3600), 25 * 3600);
-  assert.equal(A.monthGoal(0), 20 * 3600);
-  const dec = days('2026-12-01', 15, '10:00', 120);   // 30시간 → 1월 목표 35시간
-  assert.ok(has(ev(dec), 'month_2026_12'));
-  assert.ok(!has(ev(dec, days('2027-01-04', 17, '10:00', 120)), 'month_2027_01'), '34시간 < 35시간');
-  const r = ev(dec, days('2027-01-04', 18, '10:00', 120));
-  assert.ok(has(r, 'month_2027_01'));
-  assert.equal(r.defs.get('month_2027_01').desc, '한 달에 35시간');
-  assert.equal(r.defs.get('month_2027_01').badge.sub, '2027');
+test('자동 목표: 하루 × 주 목표에서 한 달 4주, 한 해 50주', () => {
+  assert.equal(A.monthGoal(A.GOAL), 120 * 3600);
+  assert.equal(A.yearGoal(A.GOAL), 1500 * 3600);
+  assert.equal(A.monthGoal({ daily: 120, weekly: 5 }), 40 * 3600);
+  assert.equal(A.yearGoal({ daily: 10, weekly: 1 }), 50 * 3600);
+  const jan = d => ev(days('2027-01-04', d, '10:00', 120));
+  assert.ok(!has(jan(19), 'month_2027_01') && has(jan(20), 'month_2027_01'));
+  assert.equal(jan(20).defs.get('month_2027_01').desc, '한 달에 40시간');
+  assert.equal(jan(20).defs.get('month_2027_01').badge.sub, '2027');
 });
 
-test('연간 배지: 첫해 200시간, 다음 해는 지난해 × 1.1', () => {
-  assert.equal(A.yearGoal(0), 200 * 3600);
-  assert.equal(A.yearGoal(200 * 3600), 250 * 3600);
-  const y27 = days('2027-01-01', 100, '10:00', 120);
-  const r = ev(y27);
-  assert.ok(has(r, 'year_2027'));
-  assert.equal(r.defs.get('year_2027').desc, '한 해에 200시간');
-  assert.ok(!has(ev(y27, days('2028-01-01', 120, '10:00', 120)), 'year_2028'), '240시간 < 250시간');
+test('목표를 정하지 않으면 하루 6시간', () => {
+  const r = A.evaluate(at('2027-01-04', '10:00', 360));
+  assert.equal(r.earned.get('first_ring').first, minute('2027-01-04', '15:59'));
+});
+
+test('기본값을 올리기 전에 얻은 것은 그대로: 하루 2시간, 달 20시간, 해 200시간', () => {
+  const old = days('2026-08-01', 110, '10:00', 120), r = A.evaluate(old);
+  assert.equal(r.summary.rings, 110);
+  assert.equal(r.defs.get('month_2026_08').desc, '한 달에 20시간');
+  assert.equal(r.defs.get('year_2026').desc, '한 해에 200시간');
+  const later = A.evaluate([...old, ...at('2026-12-29', '10:00', 120)]);
+  assert.equal(later.summary.rings, 110, '새 기준에서는 2시간이 하루 목표가 아님');
+  assert.equal(n(later, 'year_2026'), 1);
+  assert.ok(later.points.total > r.points.total);
+});
+
+test('직접 정한 목표가 있으면 기본값은 쓰이지 않음', () => {
+  // 1월 5일부터 하루 2시간을 처음 정한 사람: 1월 목표는 120시간이 아니라 40시간
+  const goals = [{ from: dayStart('2027-01-05'), daily: 120, weekly: 5 }];
+  const r = evg(goals, days('2027-01-05', 20, '10:00', 120));
+  assert.equal(r.summary.rings, 20);
+  assert.equal(r.defs.get('month_2027_01').desc, '한 달에 40시간');
+  // 달 목표까지 직접 정했으면 그 값, 두 번째부터의 변경은 다음 달부터
+  const own = [{ from: dayStart('2027-01-05'), daily: 120, monthly: 10 }, { from: dayStart('2027-01-07'), daily: 120, monthly: 6 }];
+  const o = evg(own, days('2027-01-05', 10, '10:00', 120));
+  assert.equal(o.defs.get('month_2027_01').desc, '한 달에 10시간');
+  // 업데이트 전에 정해 둔 사람은 기준이 바뀐 뒤에도 자기 값 그대로
+  const old = evg([{ from: dayStart('2026-12-10'), daily: 90, weekly: 4 }], days('2026-12-28', 7, '10:00', 90));
+  assert.equal(old.summary.rings, 7);
+});
+
+test('두 배 · 세 배: 목표가 길면 2시간 · 4시간 더', () => {
+  const day = min => evg([{ from: 0, daily: 360 }], at('2027-01-04', '08:00', min));
+  assert.ok(!has(day(479), 'ring_double') && has(day(480), 'ring_double'));
+  assert.ok(!has(day(599), 'ring_triple') && has(day(600), 'ring_triple'));
+  const short = min => evg([{ from: 0, daily: 30 }], at('2027-01-04', '08:00', min));
+  assert.ok(has(short(60), 'ring_double') && !has(short(89), 'ring_triple') && has(short(90), 'ring_triple'));
 });
 
 test('주년: 첫 획 날짜에서 해마다, 쉬다 돌아와도 받음', () => {

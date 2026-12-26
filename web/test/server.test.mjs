@@ -142,6 +142,22 @@ test('다른 두 PC가 같은 코드를 동시에 써도 하나만 연결', asyn
   assert.equal((await sync(KA)).data.beats.length, 1);
 });
 
+test('옷장: 두 PC에서 산 것이 합쳐지고, 같은 물건은 먼저 산 쪽만 남음', async () => {
+  mem.clear();
+  const put = (key, closet) => data.PUT(req('PUT', '/api/data', { key, body: gzipSync(JSON.stringify({
+    v: 1, at: 1, version: '0.6.0', nick: '집', tzMin: 540, goals: [], beats: [[now, 30, 1]], closet })) }));
+  await put(KA, { owned: [['party', 4000, 200], ['BAD<b>', 1, 1], ['bow', -5, 1], 'x'], wear: { hat: 'party', face: null, neck: '<i>' } });
+  await put(KB, { owned: [['party', 4000, 100], ['bow', 3000, 300]], wear: { hat: 'beret' } });
+  await upload(KC, '옛 버전', []);
+  const { code } = await (await act(KA, 'invite')).json();
+  await act(KB, 'join', { code });
+  const { closet } = (await sync(KA)).data;
+  assert.deepEqual(closet.owned.sort(), [['bow', 3000, 300], ['party', 4000, 100]]);
+  assert.ok(!JSON.stringify(closet).includes('<'));
+  await upload(KA, '집', [[now, 30, 1]]);   // 옷장을 모르는 옛 버전이 올려도 산 것은 남습니다
+  assert.equal((await sync(KB)).data.closet.owned.length, 2);
+});
+
 test('오래된 사본, 잘못된 사본, 동시 재전송으로 기존 분을 잃지 않음', async () => {
   mem.clear();
   await upload(KA, '집', [[now-5, 42, 5]]);

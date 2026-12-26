@@ -40,7 +40,7 @@ test('링은 그날 목표로 판정하고, 바꾼 목표는 다음 날부터', 
   assert.equal(st.goalUpcoming, null);
   const before = run([], ['2027-03-10', '20:00'], { goals });
   assert.equal(before.goalUpcoming.daily, 30, '아직 시작 전인 목표');
-  assert.equal(before.dailyGoal, 120 * 60);
+  assert.equal(before.dailyGoal, 360 * 60);
 });
 
 test('이번 주 칸은 월요일부터 일곱 칸', () => {
@@ -60,8 +60,15 @@ test('최고 기록 · 첫해 · 자동 달 목표', () => {
   assert.equal(st.dateOf(st.bestDay.key).toISOString().slice(0, 10), '2026-12-30');
   assert.equal(st.firstYear, 2026);
   assert.equal(st.year.key, 2027);
-  assert.equal(st.month.goal, A.monthGoal(300 * 60), '지난달 기록에서 자동');
-  assert.equal(st.year.goal, A.yearGoal(300 * 60));
+  assert.equal(st.month.goal, 120 * 3600, '하루 6시간 × 5일 × 4주');
+  assert.equal(st.year.goal, 1500 * 3600);
+});
+
+test('해 도중에 처음 정한 목표는 그 달 · 그 해부터, 정하기 전날까지는 기본값', () => {
+  const goals = [{ from: minute('2027-01-05', '04:00'), daily: 120, weekly: 5 }], h = 3600;
+  const on = run([], ['2027-01-05', '20:00'], { goals }), eve = run([], ['2027-01-04', '20:00'], { goals });
+  assert.deepEqual([on.dailyGoal, on.month.goal, on.year.goal], [2 * h, 40 * h, 500 * h]);
+  assert.deepEqual([eve.dailyGoal, eve.month.goal, eve.year.goal], [6 * h, 120 * h, 1500 * h]);
 });
 
 test('페이스: 지난 28일 같은 시각까지 평균과 비교', () => {

@@ -5,9 +5,9 @@
 
   const OPT = { tzMin: 540, dayStartHour: 4, drawDayMin: 15, recordAfterDays: 14 };
 
-  // 목표는 사용자가 정합니다. 한 달 · 한 해의 0은 "지난 기록에서 자동"입니다.
+  // 목표는 사용자가 정합니다. 기본값은 하루 6시간씩 주 5일 작업하는 사람 기준이고, 한 달 · 한 해의 0은 "하루 × 주 목표에서 자동"입니다.
   // 바꾼 목표는 다음 날(주 목표는 다음 주, 달 · 해 목표는 다음 달 · 해)부터 적용되어, 그날 목표를 낮춰 채우는 일은 없습니다.
-  const GOAL = { daily: 120, weekly: 5, monthly: 0, yearly: 0 };
+  const GOAL = { daily: 360, weekly: 5, monthly: 0, yearly: 0 };
   const GOAL_LIMIT = { daily: [10, 720], weekly: [1, 7], monthly: [5, 300], yearly: [50, 3000] };
   function clampGoal(g) {
     const out = {};
@@ -19,6 +19,30 @@
     }
     return out;
   }
+
+  // 0.5.0까지는 기본값이 하루 2시간이었습니다. 그때의 기록은 그때 기준으로 판정해서, 기본값을 올려도 이미 얻은 점수와 배지가 줄지 않습니다.
+  const GOAL_FROM = Date.UTC(2026, 11, 27, 19) / 60000;   // 2026-12-28 새벽 4시(한국)
+  const GOAL_BEFORE = { daily: 120, weekly: 5, monthly: 0, yearly: 0 };
+  const sortGoals = goals => (goals || []).map(g => Object.assign(clampGoal(g), { from: +g.from || 0 })).sort((a, b) => a.from - b.from);
+  // sorted = sortGoals()의 결과. 그 분에 적용되는 목표를 돌려주는 함수를 만듭니다.
+  const goalReader = sorted => {
+    const at = m => {
+      let g = null;
+      for (const x of sorted) { if (x.from <= m) g = x; else break; }
+      return g || (m < GOAL_FROM ? GOAL_BEFORE : GOAL);
+    };
+    at.first = sorted.length ? sorted[0].from : Infinity;   // 처음으로 직접 정한 목표가 시작되는 분
+    return at;
+  };
+  // 자동 목표(초): 한 달은 4주, 한 해는 50주를 그린다고 보고 하루 × 주 목표에서 구합니다. 남는 날은 쉬는 날 몫입니다.
+  const monthGoal = g => Math.max(5, Math.round(g.daily * g.weekly * 4 / 60 / 5) * 5) * 3600;
+  const yearGoal = g => Math.max(50, Math.round(g.daily * g.weekly * 50 / 60 / 50) * 50) * 3600;
+  // 달 · 해 목표는 그 기간이 시작될 때의 값입니다. 다만 직접 정한 목표가 없던 때에 시작했다면, 처음 정한 목표가 시작되는 때(now 기준)부터 그것을 씁니다.
+  // 그러지 않으면 1월 5일에 처음 정한 사람에게 기본값이 한 달 · 한 해 내내 남습니다.
+  const periodGoal = (goalAt, start, now, key, auto) => {
+    const g = goalAt(start < goalAt.first ? (goalAt.first <= now ? goalAt.first : Math.max(start, GOAL_FROM)) : start);
+    return g[key] * 3600 || auto(g);
+  };
 
   // 포인트: 인정 1분 = 10점이 기본이고, 줄어드는 일은 없습니다.
   const PTS = { perMin: 10, firstBonusMin: 10, flowAfterMin: 25, flowRate: 0.5, flowCapMin: 120, weekPerDay: 60 };
@@ -89,8 +113,8 @@
     { shape: 'ring', mat: n < 1000 ? 'enamel' : ALT(n / 250), hue: n < 1000 ? (n * 0.37 + 120) % 360 : undefined, text: String(n) }, false, n * 4));
   for (const [n, mat, pts] of [[7, 'bronze', 100], [30, 'silver', 300], [100, 'gold', 800], [365, 'platinum', 2000], [1000, 'iris', 5000]])
     RINGS.fix(n, add('ring_' + n, '링 ' + n + '번', '하루 목표 ' + n + '번', 'ring', { shape: 'ring', mat, text: String(n) }, false, pts));
-  add('ring_double', '두 배', '하루 목표의 2배', 'ring', { shape: 'ring', mat: 'enamel', hue: 28, text: '2×' }, true, 100);
-  add('ring_triple', '세 배', '하루 목표의 3배', 'ring', { shape: 'ring', mat: 'enamel', hue: 340, text: '3×' }, true, 200);
+  add('ring_double', '두 배', '하루 목표의 2배 또는 2시간 더', 'ring', { shape: 'ring', mat: 'enamel', hue: 28, text: '2×' }, true, 100);
+  add('ring_triple', '세 배', '하루 목표의 3배 또는 4시간 더', 'ring', { shape: 'ring', mat: 'enamel', hue: 340, text: '3×' }, true, 200);
 
   // 꾸준함: 그린 날은 250일마다, 주간 목표 연속은 두 해(104주) 뒤로 52주마다 이어집니다.
   // 연속은 끊겼다가 다시 쌓아도 또 얻습니다.
@@ -142,9 +166,10 @@
   const MONTH_ICON = ['snowflake', 'heart', 'flower', 'sparkle', 'sun', 'wave', 'star', 'flame', 'palette', 'leaf', 'moon', 'gift'];
   const PATS = ['rays', 'waves', 'dots', 'stripes'];
   const YEAR_ICON = ['star', 'crown', 'sparkle', 'sun', 'mountain', 'heart', 'palette'];
+  // 0.5.0까지의 자동 목표입니다(지난 기록 × 1.1). GOAL_FROM 전의 기록을 판정할 때만 씁니다.
   const autoGoal = (prevSec, floorH, stepH) => Math.max(floorH * 3600, Math.ceil(prevSec * 1.1 / (stepH * 3600)) * stepH * 3600);
-  const monthGoal = prevSec => autoGoal(prevSec, 20, 5);
-  const yearGoal = prevSec => autoGoal(prevSec, 200, 50);
+  const monthGoalBefore = prevSec => autoGoal(prevSec, 20, 5);
+  const yearGoalBefore = prevSec => autoGoal(prevSec, 200, 50);
   function monthDef(mk, goalSec) {
     const y = Math.floor(mk / 12), m = mk % 12 + 1, h = goalSec ? Math.round(goalSec / 3600) : 0;
     return def('month_' + y + '_' + String(m).padStart(2, '0'), y + '년 ' + m + '월', h ? '한 달에 ' + h + '시간' : '그달의 목표', 'monthly',
@@ -176,8 +201,7 @@
   function evaluate(input, opt) {
     const o = Object.assign({}, OPT, opt || {});
     const beats = (input || []).filter(b => b && b.m > 0).slice().sort((a, b) => a.m - b.m);
-    const goals = (o.goals || []).map(g => Object.assign(clampGoal(g), { from: +g.from || 0 })).sort((a, b) => a.from - b.from);
-    const goalAt = m => { let g = null; for (const x of goals) { if (x.from <= m) g = x; else break; } return g || clampGoal(null); };
+    const goalAt = goalReader(sortGoals(o.goals));
     const startOfDay = di => di * 1440 + o.dayStartHour * 60 - o.tzMin;
     const dayOfDate = (y, mo, d) => Math.floor(Date.UTC(y, mo - 1, d) / 86400000);
 
@@ -210,7 +234,7 @@
 
     let total = 0, strokes = 0, drawDays = 0, rings = 0, challenges = 0, firstDay = null, firstDate = null, nextAnniv = 1, lastActive = null, prevM = -1;
     let day = null, week = null, month = null, year = null, season = null, sess = null;
-    let bestDay = 0, bestWeek = 0, bestMonth = 0, bestSess = 0, bestStrokes = 0, streak = 0, lastGoalWeek = null;
+    let goalDay = null, bestDay = 0, bestWeek = 0, bestMonth = 0, bestSess = 0, bestStrokes = 0, streak = 0, lastGoalWeek = null;
     const monthTotals = new Map(), yearTotals = new Map();
 
     for (const b of beats) {
@@ -235,13 +259,18 @@
       }
       if (!month || month.i !== mk) {
         if (month) { bestMonth = Math.max(bestMonth, month.sec); monthTotals.set(month.i, month.sec); }
-        const custom = goalAt(startOfDay(dayOfDate(y, mo, 1))).monthly;
-        month = { i: mk, sec: 0, days: 0, goal: custom ? custom * 3600 : monthGoal(monthTotals.get(mk - 1) || 0) };
+        const start = startOfDay(dayOfDate(y, mo, 1));
+        month = { i: mk, sec: 0, days: 0, start, goal: 0, before: goalAt(start).monthly * 3600 || monthGoalBefore(monthTotals.get(mk - 1) || 0) };
       }
       if (!year || year.i !== y) {
         if (year) yearTotals.set(year.i, year.sec);
-        const custom = goalAt(startOfDay(dayOfDate(y, 1, 1))).yearly;
-        year = { i: y, sec: 0, goal: custom ? custom * 3600 : yearGoal(yearTotals.get(y - 1) || 0) };
+        const start = startOfDay(dayOfDate(y, 1, 1));
+        year = { i: y, sec: 0, start, goal: 0, before: goalAt(start).yearly * 3600 || yearGoalBefore(yearTotals.get(y - 1) || 0) };
+      }
+      if (goalDay !== di) {   // 목표는 하루가 시작될 때만 바뀝니다
+        goalDay = di;
+        month.goal = periodGoal(goalAt, month.start, startOfDay(di), 'monthly', monthGoal);
+        year.goal = periodGoal(goalAt, year.start, startOfDay(di), 'yearly', yearGoal);
       }
       if (!season || season.k !== sk) season = { k: sk, name: sname, sec: 0 };
 
@@ -305,8 +334,9 @@
         emit('first_ring', b.m);
         climb(RINGS, rings - 1, rings, b.m);
       }
-      if (cross(d0, day.sec, goal * 2)) emit('ring_double', b.m);
-      if (cross(d0, day.sec, goal * 3)) emit('ring_triple', b.m);
+      // 목표가 6시간이면 2배 · 3배는 하루에 할 수 없는 양이라, 2시간 · 4시간을 더 그려도 인정합니다(목표가 2시간이면 두 기준이 같음).
+      if (cross(d0, day.sec, Math.min(goal * 2, goal + 7200))) emit('ring_double', b.m);
+      if (cross(d0, day.sec, Math.min(goal * 3, goal + 14400))) emit('ring_triple', b.m);
 
       if (recOn) {
         if (!day.rec && bestDay > 0 && day.sec > bestDay) { day.rec = true; emit('rec_day', b.m); }
@@ -322,8 +352,9 @@
       if (!week.weekend && week.sat >= 3600 && week.sun >= 3600) { week.weekend = true; emit('weekend', b.m); }
 
       if (cross(se0, season.sec, 30 * 3600)) emit('season_' + season.name, b.m);
-      if (!month.hit && month.sec >= month.goal) { month.hit = true; const md = monthDef(mk, month.goal); emit(md.id, b.m, md); challenges++; climb(CHALLENGE, challenges - 1, challenges, b.m); }
-      if (!year.hit && year.sec >= year.goal) { year.hit = true; const yd = yearDef(y, year.goal); emit(yd.id, b.m, yd); }
+      const mGoal = b.m < GOAL_FROM ? month.before : month.goal, yGoal = b.m < GOAL_FROM ? year.before : year.goal;
+      if (!month.hit && month.sec >= mGoal) { month.hit = true; const md = monthDef(mk, mGoal); emit(md.id, b.m, md); challenges++; climb(CHALLENGE, challenges - 1, challenges, b.m); }
+      if (!year.hit && year.sec >= yGoal) { year.hit = true; const yd = yearDef(y, yGoal); emit(yd.id, b.m, yd); }
 
       if (s > 0) lastActive = di;
     }
@@ -372,5 +403,5 @@
     return groups;
   }
 
-  root.MiniMiniAchievements = { MONTH_FLOOR, OPT, GOAL, GOAL_LIMIT, PTS, CATS, LIST, LADDER, clampGoal, levelOf, stackAt, stackOf, monthDef, yearDef, annivDef, monthGoal, yearGoal, evaluate, catalog };
+  root.MiniMiniAchievements = { MONTH_FLOOR, OPT, GOAL, GOAL_FROM, GOAL_LIMIT, sortGoals, goalReader, periodGoal, PTS, CATS, LIST, LADDER, clampGoal, levelOf, stackAt, stackOf, monthDef, yearDef, annivDef, monthGoal, yearGoal, evaluate, catalog };
 })(globalThis);
